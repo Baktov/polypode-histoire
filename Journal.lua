@@ -471,23 +471,45 @@ local function ForeverDungeon(encounterID)
 	return foreverIndex[encounterID]
 end
 
+-- Numéro du donjon dans le Journal des donjons pour l'instance en cours, ou nil. EJ_GetInstanceForMap
+-- (carte de l'interface) renvoie 0 dans les donjons de Midnight : repli sur
+-- C_EncounterJournal.GetInstanceForGameMap (numéro d'instance de GetInstanceInfo).
+local function JournalInstance()
+	local mapID = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+	local journalID = mapID and EJ_GetInstanceForMap and EJ_GetInstanceForMap(mapID)
+	if (not journalID or journalID == 0) and C_EncounterJournal and C_EncounterJournal.GetInstanceForGameMap then
+		journalID = C_EncounterJournal.GetInstanceForGameMap((select(8, GetInstanceInfo())))
+	end
+	return journalID and journalID ~= 0 and journalID or nil
+end
+
 -- Numéros de combat des boss du Journal des donjons pour l'instance en cours, dans l'ordre du journal,
--- ou nil.
+-- ou nil. Sur Midnight, EJ_GetEncounterInfoByIndex(index, donjon) ne renvoie rien : le donjon est
+-- d'abord choisi par EJ_SelectInstance (pas pendant que le Journal des donjons est ouvert, pour ne pas
+-- changer ce qu'il montre : appel avec le donjon en argument, comme avant).
 local function JournalBosses()
-	if not (EJ_GetInstanceForMap and EJ_GetEncounterInfoByIndex and C_Map and C_Map.GetBestMapForUnit) then
+	if not EJ_GetEncounterInfoByIndex then
 		return nil
 	end
 	local ok, list = pcall(function()
-		local mapID = C_Map.GetBestMapForUnit("player")
-		local journalID = mapID and EJ_GetInstanceForMap(mapID)
-		if not journalID or journalID == 0 then
+		local journalID = JournalInstance()
+		if not journalID then
 			return nil
+		end
+		local journalOpen = EncounterJournal and EncounterJournal:IsShown()
+		if EJ_SelectInstance and not journalOpen then
+			EJ_SelectInstance(journalID)
 		end
 		local ids = {}
 		local index = 1
 		while true do
-			local name, _, _, _, _, _, dungeonEncounterID = EJ_GetEncounterInfoByIndex(index, journalID)
-			if not name then
+			local name, _, _, _, _, _, dungeonEncounterID
+			if journalOpen or not EJ_SelectInstance then
+				name, _, _, _, _, _, dungeonEncounterID = EJ_GetEncounterInfoByIndex(index, journalID)
+			else
+				name, _, _, _, _, _, dungeonEncounterID = EJ_GetEncounterInfoByIndex(index)
+			end
+			if not name or not dungeonEncounterID then
 				break
 			end
 			ids[#ids + 1] = { dungeonEncounterID }
@@ -556,6 +578,38 @@ local function CurrentInstance()
 	end
 end
 
+-- Même instance : même numéro, même difficulté, ou difficulté 0 d'un côté (pas encore connue à
+-- l'entrée : vu sur WoW Forever et Retail, « 43-0 » puis « 43-1 »).
+local function SameInstance(a, b)
+	if not a or not b then
+		return false
+	end
+	local ia, da = a:match("^(.-)%-(%d+)$")
+	local ib, db = b:match("^(.-)%-(%d+)$")
+	if not ia or not ib then
+		return a == b
+	end
+	return ia == ib and (da == db or da == "0" or db == "0")
+end
+
+-- Entrée notée à l'heure donnée ; difficulté encore à 0 : relue 3 s plus tard, si on est toujours dans
+-- l'instance.
+local function RecordEnter(current, time)
+	local function write()
+		local _, _, difficultyID, _, _, _, _, instanceID = GetInstanceInfo()
+		if current.difficulty == 0 and difficultyID and not Secret(difficultyID) and difficultyID ~= 0
+			and current.id:match("^(.-)%-") == tostring(instanceID) then
+			current.difficulty = difficultyID
+		end
+		RecordAt(time, "enter", current.name, current.difficulty, current.kind)
+	end
+	if current.difficulty == 0 then
+		C_Timer.After(3, write)
+	else
+		write()
+	end
+end
+
 -- Après un /reload dans l'instance : début et dernière fin retrouvés dans le journal (dernière
 -- entrée du personnage dans cette instance, aujourd'hui ou la veille).
 local function RestoreVisit(current)
@@ -615,7 +669,10 @@ local function UpdateVisit(isReload)
 		visit = nil
 		return
 	end
-	if visit and visit.id == current.id then
+	if visit and SameInstance(visit.id, current.id) then
+		if visit.difficulty == 0 then
+			visit.difficulty = current.difficulty
+		end
 		return
 	end
 	PolypodeHistoireChar = PolypodeHistoireChar or {}
@@ -623,12 +680,15 @@ local function UpdateVisit(isReload)
 	if isReload then
 		visit = RestoreVisit(current)
 		-- boss tués avant le /reload, gardés dans le fichier du personnage
-		if saved and saved.id == current.id then
+		if saved and SameInstance(saved.id, current.id) then
 			visit.kills = saved
 		end
-	elseif left and left.id == current.id and GetServerTime() - leftAt < REENTRY_DELAY then
+	elseif left and SameInstance(left.id, current.id) and GetServerTime() - leftAt < REENTRY_DELAY then
 		visit = left
-	elseif saved and saved.id == current.id and saved.at and GetServerTime() - saved.at < REENTRY_DELAY then
+		if visit.difficulty == 0 then
+			visit.difficulty = current.difficulty
+		end
+	elseif saved and SameInstance(saved.id, current.id) and saved.at and GetServerTime() - saved.at < REENTRY_DELAY then
 		-- reconnexion (déconnexion voulue ou non) dans le même donjon : la visite continue, la partie
 		-- notée à la déconnexion est retirée
 		if saved.partialEvent then
@@ -645,8 +705,8 @@ local function UpdateVisit(isReload)
 			left, leftAt = visit, GetServerTime()
 		end
 		FlushLeft()
-		Record("enter", current.name, current.difficulty, current.kind)
 		current.start = GetServerTime()
+		RecordEnter(current, current.start)
 		visit = current
 	end
 	if not visit.kills then
@@ -682,6 +742,9 @@ local function OnEncounterEnd(encounterID, encounterName, difficultyID, _, succe
 			and C_ChallengeMode.IsChallengeModeActive()
 		if isChallenge then
 			return
+		end
+		if visit and visit.difficulty == 0 and not Secret(difficultyID) then
+			visit.difficulty = difficultyID
 		end
 		-- boss tués pendant la visite (sans visite connue : ce seul boss)
 		local record = visit and visit.kills or { kills = {}, done = {} }

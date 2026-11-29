@@ -253,6 +253,7 @@ other language).*
 
 ## Version
 
+`1.27.1` : Retail (Midnight) : les **donjons terminés** sont de nouveau notés (le donjon n'était plus trouvé dans le Journal des donjons : nombre de boss inconnu, aucune fin notée). Difficulté de l'instance relue juste après l'entrée quand le jeu ne la donne pas encore ; une visite n'est plus coupée par ce changement de difficulté.
 `1.27.0` : WoW Forever : un **donjon** est noté terminé à la mort de son **boss final** (Mutanus le Dévoreur aux Cavernes des lamentations, Edwin VanCleef aux Mortemines…), même si des boss facultatifs ont été laissés ; sans fin imposée (Gouffre de Ragefeu, Prison de Hurlevent) : tous les boss. Une **déconnexion** pendant un donjon ne coupe plus la visite : en revenant dans les 15 minutes, les boss déjà tués comptent toujours et la « partie » notée à la déconnexion est retirée.
 `1.26.0` : catalogue des statistiques (catégories, noms) écrit avec les relevés, pour l'onglet **Stats** du site Polypode Histoire.
 `1.25.0` : vue **Stats** aussi sur **Retail** (onglet Statistiques des hauts faits) : chiffres groupés lus, montants en pièces d'or (détail en infobulle), statistiques en texte affichées sans courbe ; relevé reporté en combat.
