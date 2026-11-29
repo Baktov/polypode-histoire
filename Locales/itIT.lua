@@ -183,6 +183,12 @@ P.AddTranslations(ns.L, "itIT", {
 	["Journal commun de tous les personnages joués : connexions, groupes d'équipe, gouffres, donjons, clés M+, boss de raid, hauts faits, niveaux, niveau d'objet."] = "Diario comune di tutti i personaggi giocati: accessi, gruppi di squadra, scorribande, spedizioni, chiavi M+, boss d'incursione, imprese, livelli, livello oggetto.",
 	["journal commun des personnages (Polypode Histoire)"] = "diario comune dei personaggi (Polypode Storia)",
 	-- Journal.lua
+	["pas dans un donjon."] = "non sei in una spedizione.",
+	["%s reconnu (%d boss) : fin notée à la mort de %s."] = "%s riconosciuta (%d boss): fine annotata alla morte di %s.",
+	["%s reconnu (%d boss) : fin notée quand tous les boss sont tués."] = "%s riconosciuta (%d boss): fine annotata quando tutti i boss sono uccisi.",
+	["%s inconnu : la fin du donjon ne sera pas notée. Tapez /poly donjon et donnez le résultat."] = "%s sconosciuta: la fine della spedizione non sarà annotata. Digita /poly donjon e condividi il risultato.",
+	["instance %s, journal %s, jeu %s"] = "istanza %s, diario %s, gioco %s",
+	["vérifie que Polypode Histoire saura noter la fin du donjon en cours"] = "verifica che Polypode Storia annoterà la fine della spedizione in corso",
 	["rien à exporter (seuls le mois en cours et le précédent sont dans le journal)"] = "niente da esportare (solo il mese in corso e il precedente sono nel diario)",
 	["activez « Polypode Histoire Archive » dans la liste des AddOns, puis recommencez"] = "attiva «Polypode Histoire Archive» nella lista degli AddOn, poi riprova",
 	["Polypode Histoire : journal de %.1f Mo, pensez à l'exporter (/poly histoire)."] = "Polypode Storia: diario di %.1f MB, pensa a esportarlo (/poly histoire).",

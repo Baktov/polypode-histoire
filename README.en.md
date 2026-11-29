@@ -159,6 +159,23 @@ that all characters see them; they are exchanged between logged-in clients like 
 statistics (categories and names, in the game's language, `statCatalog`), so that the Polypode History
 website can show them in its **Stats** tab.
 
+### Dungeons: check before starting
+
+A few seconds after entering a dungeon, a green chat message tells whether the addon knows it, how
+many bosses it counts and on which boss it will note the completion. Ask again at any time with
+`/poly donjon`.
+
+**Unknown dungeon** (orange message, also in the middle of the screen): the completion will not be
+noted. Before the first pull:
+
+1. type `/poly donjon` in the dungeon: it also shows the instance, journal and boss numbers;
+2. share these lines (screenshot) so the addon can be completed (`Donjons.lua` on WoW Forever,
+   Dungeon Journal reading on Retail);
+3. once the addon is updated, `/reload` then `/poly donjon`: the message must be green.
+
+Bosses killed during the visit still count, even if the addon is updated after the first boss (after
+a `/reload` in the dungeon).
+
 ### Journal size and export
 
 The window header gives the number of events and the estimated size of the journal in its save

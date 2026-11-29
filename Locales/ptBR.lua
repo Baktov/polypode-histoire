@@ -183,6 +183,12 @@ P.AddTranslations(ns.L, "ptBR", {
 	["Journal commun de tous les personnages joués : connexions, groupes d'équipe, gouffres, donjons, clés M+, boss de raid, hauts faits, niveaux, niveau d'objet."] = "Diário comum de todos os personagens jogados: conexões, grupos de equipe, imersões, masmorras, chaves M+, chefes de raide, conquistas, níveis, nível de item.",
 	["journal commun des personnages (Polypode Histoire)"] = "diário comum dos personagens (Polypode Histórico)",
 	-- Journal.lua
+	["pas dans un donjon."] = "não está em uma masmorra.",
+	["%s reconnu (%d boss) : fin notée à la mort de %s."] = "%s reconhecida (%d chefes): fim anotado na morte de %s.",
+	["%s reconnu (%d boss) : fin notée quand tous les boss sont tués."] = "%s reconhecida (%d chefes): fim anotado quando todos os chefes forem mortos.",
+	["%s inconnu : la fin du donjon ne sera pas notée. Tapez /poly donjon et donnez le résultat."] = "%s desconhecida: o fim da masmorra não será anotado. Digite /poly donjon e compartilhe o resultado.",
+	["instance %s, journal %s, jeu %s"] = "instância %s, diário %s, jogo %s",
+	["vérifie que Polypode Histoire saura noter la fin du donjon en cours"] = "verifica se o Polypode Histórico vai anotar o fim da masmorra atual",
 	["rien à exporter (seuls le mois en cours et le précédent sont dans le journal)"] = "nada a exportar (só o mês atual e o anterior estão no diário)",
 	["activez « Polypode Histoire Archive » dans la liste des AddOns, puis recommencez"] = "ative \"Polypode Histoire Archive\" na lista de AddOns e tente de novo",
 	["Polypode Histoire : journal de %.1f Mo, pensez à l'exporter (/poly histoire)."] = "Polypode Histórico: diário de %.1f MB, pense em exportá-lo (/poly histoire).",

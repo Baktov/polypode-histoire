@@ -512,7 +512,7 @@ local function JournalBosses()
 			if not name or not dungeonEncounterID then
 				break
 			end
-			ids[#ids + 1] = { dungeonEncounterID }
+			ids[#ids + 1] = { dungeonEncounterID, name = name }
 			index = index + 1
 		end
 		return ids
@@ -558,6 +558,80 @@ local function DungeonProgress(encounterID, record)
 	local killed = KilledCount(bosses, record.kills)
 	local done = (bosses[#bosses][1] == encounterID or killed == #bosses) and "journal" or nil
 	return done, killed, #bosses
+end
+
+-- Vérification du donjon (1.28.0) : à l'entrée et par /poly donjon, dit si l'addon saura noter la
+-- fin du donjon en cours, et sur quel boss. Message dans la fenêtre de discussion (lu avant le premier
+-- combat) ; donjon inconnu : aussi au centre de l'écran à l'entrée. detail : numéros d'instance, de
+-- journal et de combat de chaque boss, à donner pour compléter Donjons.lua (README, « Donjon inconnu »).
+local function Say(text, r, g, b)
+	if DEFAULT_CHAT_FRAME then
+		DEFAULT_CHAT_FRAME:AddMessage("|cff33ff99Polypode Histoire|r : " .. text, r or 1, g or 1, b or 1)
+	end
+end
+
+function ns.CheckDungeon(detail, atEntry)
+	local name, instanceType, _, _, _, _, _, instanceID = GetInstanceInfo()
+	if instanceType ~= "party" or Secret(name) then
+		if not atEntry then
+			Say(L["pas dans un donjon."])
+		end
+		return
+	end
+	local bosses = JournalBosses()
+	local key
+	for _, boss in ipairs(bosses or {}) do
+		local forever = ForeverDungeon(boss[1])
+		if forever then
+			key = forever.key
+			break
+		end
+	end
+	local function BossName(ids)
+		for _, boss in ipairs(bosses or {}) do
+			for _, id in ipairs(ids) do
+				if boss[1] == id then
+					return boss.name
+				end
+			end
+		end
+		return "?"
+	end
+	if key then
+		local final = ns.FOREVER_FINAL and ns.FOREVER_FINAL[key]
+		if final then
+			Say(L["%s reconnu (%d boss) : fin notée à la mort de %s."]:format(name, #ns.FOREVER_DUNGEONS[key],
+				BossName(final)), 0.4, 1, 0.4)
+		else
+			Say(L["%s reconnu (%d boss) : fin notée quand tous les boss sont tués."]:format(name,
+				#ns.FOREVER_DUNGEONS[key]), 0.4, 1, 0.4)
+		end
+	elseif bosses then
+		Say(L["%s reconnu (%d boss) : fin notée à la mort de %s."]:format(name, #bosses, bosses[#bosses].name),
+			0.4, 1, 0.4)
+	else
+		local text = L["%s inconnu : la fin du donjon ne sera pas notée. Tapez /poly donjon et donnez le résultat."]
+			:format(name)
+		Say(text, 1, 0.5, 0)
+		if atEntry and UIErrorsFrame then
+			UIErrorsFrame:AddMessage("Polypode Histoire : " .. text, 1, 0.5, 0)
+		end
+	end
+	if detail then
+		Say(L["instance %s, journal %s, jeu %s"]:format(tostring(instanceID), tostring(JournalInstance()),
+			IS_RETAIL and "Retail" or "Forever"))
+		for i, boss in ipairs(bosses or {}) do
+			Say(string.format("%d. %s (%s)", i, boss.name or "?", tostring(boss[1])))
+		end
+	end
+end
+
+if P.RegisterSlashCommand then
+	ns.OnLanguageApplied(function()
+		P.RegisterSlashCommand("donjon", function() ns.CheckDungeon(true) end,
+			L["vérifie que Polypode Histoire saura noter la fin du donjon en cours"])
+		P.RegisterSlashCommand("dungeon", function() ns.CheckDungeon(true) end) -- alias anglais, sans aide
+	end)
 end
 
 -- INSTANCES : ENTRÉE ET DURÉE -------------------------------------------------------------------
@@ -707,6 +781,13 @@ local function UpdateVisit(isReload)
 		FlushLeft()
 		current.start = GetServerTime()
 		RecordEnter(current, current.start)
+		if current.kind == "party" then
+			C_Timer.After(4, function()
+				if visit == current then
+					ns.CheckDungeon(false, true)
+				end
+			end)
+		end
 		visit = current
 	end
 	if not visit.kills then

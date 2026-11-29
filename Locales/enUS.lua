@@ -183,6 +183,12 @@ P.AddTranslations(ns.L, "enUS", {
 	["Journal commun de tous les personnages joués : connexions, groupes d'équipe, gouffres, donjons, clés M+, boss de raid, hauts faits, niveaux, niveau d'objet."] = "Shared journal of all the characters played: logins, team groups, delves, dungeons, M+ keys, raid bosses, achievements, levels, item level.",
 	["journal commun des personnages (Polypode Histoire)"] = "shared journal of the characters (Polypode History)",
 	-- Journal.lua
+	["pas dans un donjon."] = "not in a dungeon.",
+	["%s reconnu (%d boss) : fin notée à la mort de %s."] = "%s recognised (%d bosses): completion noted when %s dies.",
+	["%s reconnu (%d boss) : fin notée quand tous les boss sont tués."] = "%s recognised (%d bosses): completion noted when every boss is killed.",
+	["%s inconnu : la fin du donjon ne sera pas notée. Tapez /poly donjon et donnez le résultat."] = "%s unknown: the dungeon completion will not be noted. Type /poly donjon and share the result.",
+	["instance %s, journal %s, jeu %s"] = "instance %s, journal %s, game %s",
+	["vérifie que Polypode Histoire saura noter la fin du donjon en cours"] = "checks that Polypode History will note the completion of the current dungeon",
 	["rien à exporter (seuls le mois en cours et le précédent sont dans le journal)"] = "nothing to export (only the current and previous months are in the journal)",
 	["activez « Polypode Histoire Archive » dans la liste des AddOns, puis recommencez"] = "enable \"Polypode Histoire Archive\" in the AddOns list, then try again",
 	["Polypode Histoire : journal de %.1f Mo, pensez à l'exporter (/poly histoire)."] = "Polypode History: %.1f MB journal, consider exporting it (/poly histoire).",

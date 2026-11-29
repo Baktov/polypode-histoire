@@ -169,6 +169,25 @@ voient ; ils sont échangés entre les clients connectés comme le journal. Le f
 catalogue des statistiques (catégories et noms, dans la langue du jeu, `statCatalog`), qui permet au site
 Polypode Histoire de les afficher dans son onglet **Stats**.
 
+### Donjons : vérifier avant de commencer
+
+Quelques secondes après l'entrée dans un donjon, un message vert dans la fenêtre de discussion dit si
+l'addon le connaît, combien de boss il compte et sur quel boss il notera la fin (« Flèche de
+Coursevent reconnu (4 boss) : fin notée à la mort de Le cœur fébrile »). On peut le redemander à tout
+moment par `/poly donjon`.
+
+**Donjon inconnu** (message orange, aussi au centre de l'écran) : la fin ne sera pas notée. Avant de
+lancer le premier combat :
+
+1. taper `/poly donjon` dans le donjon : en plus du message, il affiche les numéros de l'instance, du
+   journal et de chaque boss ;
+2. donner ces lignes (capture d'écran) pour faire compléter l'addon (`Donjons.lua` sur WoW Forever,
+   lecture du Journal des donjons sur Retail) ;
+3. une fois l'addon mis à jour, `/reload` puis `/poly donjon` : le message doit être vert.
+
+Les boss tués pendant la visite restent comptés, même si l'addon est mis à jour après le premier boss
+(après un `/reload` dans le donjon).
+
 ### Taille du journal et export
 
 L'en-tête de la fenêtre donne le nombre d'événements et la taille estimée du journal dans son
@@ -253,6 +272,7 @@ other language).*
 
 ## Version
 
+`1.28.0` : **vérification des donjons** : à l'entrée, message dans la discussion qui dit si l'addon connaît le donjon et sur quel boss il notera la fin ; commande `/poly donjon` (détail des numéros pour compléter l'addon si le donjon est inconnu).
 `1.27.1` : Retail (Midnight) : les **donjons terminés** sont de nouveau notés (le donjon n'était plus trouvé dans le Journal des donjons : nombre de boss inconnu, aucune fin notée). Difficulté de l'instance relue juste après l'entrée quand le jeu ne la donne pas encore ; une visite n'est plus coupée par ce changement de difficulté.
 `1.27.0` : WoW Forever : un **donjon** est noté terminé à la mort de son **boss final** (Mutanus le Dévoreur aux Cavernes des lamentations, Edwin VanCleef aux Mortemines…), même si des boss facultatifs ont été laissés ; sans fin imposée (Gouffre de Ragefeu, Prison de Hurlevent) : tous les boss. Une **déconnexion** pendant un donjon ne coupe plus la visite : en revenant dans les 15 minutes, les boss déjà tués comptent toujours et la « partie » notée à la déconnexion est retirée.
 `1.26.0` : catalogue des statistiques (catégories, noms) écrit avec les relevés, pour l'onglet **Stats** du site Polypode Histoire.
