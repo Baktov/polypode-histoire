@@ -272,6 +272,7 @@ other language).*
 
 ## Version
 
+`1.28.1` : sortie du patch 12.1.7 « Échos du Noyau-monde » (2 décembre 2026 en Europe) ajoutée aux patchs affichés.
 `1.28.0` : **vérification des donjons** : à l'entrée, message dans la discussion qui dit si l'addon connaît le donjon et sur quel boss il notera la fin ; commande `/poly donjon` (détail des numéros pour compléter l'addon si le donjon est inconnu).
 `1.27.1` : Retail (Midnight) : les **donjons terminés** sont de nouveau notés (le donjon n'était plus trouvé dans le Journal des donjons : nombre de boss inconnu, aucune fin notée). Difficulté de l'instance relue juste après l'entrée quand le jeu ne la donne pas encore ; une visite n'est plus coupée par ce changement de difficulté.
 `1.27.0` : WoW Forever : un **donjon** est noté terminé à la mort de son **boss final** (Mutanus le Dévoreur aux Cavernes des lamentations, Edwin VanCleef aux Mortemines…), même si des boss facultatifs ont été laissés ; sans fin imposée (Gouffre de Ragefeu, Prison de Hurlevent) : tous les boss. Une **déconnexion** pendant un donjon ne coupe plus la visite : en revenant dans les 15 minutes, les boss déjà tués comptent toujours et la « partie » notée à la déconnexion est retirée.

@@ -102,6 +102,7 @@ P.AddTranslations(ns.L, "esES", {
 	["Patch 12.1.0 « La malédiction d'Ula'tek »"] = "Parche 12.1.0 «The Curse of Ula'tek»",
 	["Saison 2 de Midnight"] = "Temporada 2 de Midnight",
 	["Patch 12.1.5 « La Promesse de demain »"] = "Parche 12.1.5 «Tomorrow's Promise»",
+	["Patch 12.1.7 « Échos du Noyau-monde »"] = "Parche 12.1.7 «Echoes of the Worldcore»",
 	["Sortie de WoW Forever"] = "Lanzamiento de WoW Forever",
 	["Janvier"] = "Enero",
 	["Février"] = "Febrero",
