@@ -102,8 +102,8 @@ Within a day, events are in time order:
 | Team grouped in full (recorded by its leader) | 21:07 Team "Midnight" groups up (5 characters) |
 | Entering a delve, a dungeon or a raid | 21:15 Mordsith, Darà enter the delve "The Well" |
 | Delve completed (with the section for a delve in several parts) | 21:40 Mordsith, Darà complete the delve "The Well": "..." (tier 8, 25 min) |
-| Dungeon completed (WoW Forever: every required boss killed, in any order; Retail: last boss of the Dungeon Journal, or all its bosses) | 22:10 ... complete the dungeon "..." (Heroic, 32 min) |
-| Dungeon partly done: at least one boss killed, left without coming back within 15 minutes (or logout, entering another instance, dungeon reset); noted at the time you left | 21:40 ... complete part of the dungeon "..." (2 bosses out of 4, 45 min) |
+| Dungeon completed (WoW Forever: final boss killed — Mutanus, VanCleef... —, or every required boss in any order for dungeons with no set end, Ragefire Chasm and The Stockade; Retail: last boss of the Dungeon Journal, or all its bosses) | 22:10 ... complete the dungeon "..." (Heroic, 32 min) |
+| Dungeon partly done: at least one boss killed, left without coming back within 15 minutes (or logout without coming back to the dungeon within 15 minutes, entering another instance, dungeon reset); noted at the time you left | 21:40 ... complete part of the dungeon "..." (2 bosses out of 4, 45 min) |
 | Mythic+ key completed (duration: timer) | 22:45 ... complete the key "..." +10 (in time, 28 min) |
 | Raid boss defeated | 23:20 ... defeat "..." (raid, difficulty, 12 min) |
 | Achievement (**click**: open the game's achievement window on it) | Mordsith earns the achievement "..." |

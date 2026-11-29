@@ -276,3 +276,44 @@ ns.FOREVER_DUNGEONS = {
 		{ 600 }, -- Chief Ukorz Sandscalp
 	},
 }
+
+-- Boss final de chaque donjon (numéros de combat) : le donjon est aussi noté terminé à sa mort, même
+-- si des boss facultatifs ont été laissés (ex. Kresh et Skum aux Cavernes des lamentations). Absents :
+-- donjons sans fin imposée (Gouffre de Ragefeu, Prison de Hurlevent : boss dans n'importe quel
+-- ordre), où il faut tous les boss. Source : guides des donjons de Forever et défis d'Héritage
+-- « Spéléologue » (un donjon compté à son boss final), recherche Perplexity du 2026-11-29.
+-- Blackmaw Hold : Varrox Bleakhoof d'après les données du client (critère de boss final), à vérifier.
+ns.FOREVER_FINAL = {
+	["Alcaz Prison"] = { 3409 }, -- Blazeroar
+	["Blackfathom Deeps"] = { 226, 2767, 2910 }, -- Aku'mai
+	["Blackmaw Hold"] = { 3334 }, -- Varrox Bleakhoof
+	["Blackrock Depths"] = { 245 }, -- Emperor Dagran Thaurissan
+	["City of Dalaran"] = { 3303 }, -- Shade of the Archmage
+	["Dire Maul: East"] = { 346 }, -- Alzzin the Wildshaper
+	["Dire Maul: North"] = { 368 }, -- King Gordok
+	["Dire Maul: West"] = { 361 }, -- Prince Tortheldrin
+	["Excavation Site: Wetlands"] = { 3482 }, -- Relic Guardian
+	["Gnomeregan"] = { 382 }, -- Mekgineer Thermaplugg
+	["Hall of Thanes"] = { 3496 }, -- Durgen Dirgehammer
+	["Krol'dok Stronghold"] = { 3451 }, -- Overlord Mugg
+	["Lower Blackrock Spire"] = { 275 }, -- Overlord Wyrmthalak
+	["Maraudon"] = { 429 }, -- Princess Theradras
+	["Razorfen Downs"] = { 437, 2785 }, -- Amnennar the Coldbringer
+	["Razorfen Kraul"] = { 443, 2778 }, -- Charlga Razorflank
+	["Ruins of Lordaeron"] = { 3354 }, -- Rath'mael
+	["Scarlet Monastery: Armory"] = { 448 }, -- Herod
+	["Scarlet Monastery: Cathedral"] = { 450 }, -- High Inquisitor Whitemane
+	["Scarlet Monastery: Graveyard"] = { 445 }, -- Bloodmage Thalnos
+	["Scarlet Monastery: Library"] = { 447 }, -- Arcanist Doan
+	["Shadowfang Keep"] = { 471, 2755 }, -- Archmage Arugal
+	["Shaper's Terrace"] = { 3502 }, -- Nanaya
+	["Stratholme: Living"] = { 478 }, -- Balnazzar
+	["Stratholme: Undead"] = { 484 }, -- Baron Rivendare
+	["Sunken Temple"] = { 493 }, -- Shade of Eranikus
+	["The Deadmines"] = { 167, 2747 }, -- Edwin VanCleef
+	["The Drowned City"] = { 3479 }, -- Min'loth the Serpent
+	["Uldaman"] = { 554 }, -- Archaedas
+	["Upper Blackrock Spire"] = { 280, 3069 }, -- General Drakkisath
+	["Wailing Caverns"] = { 592 }, -- Mutanus the Devourer
+	["Zul'Farrak"] = { 600 }, -- Chief Ukorz Sandscalp
+}

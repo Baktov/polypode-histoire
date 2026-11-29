@@ -525,7 +525,9 @@ local function DungeonProgress(encounterID, record)
 		record.dungeon = key
 		local bosses = ns.FOREVER_DUNGEONS[key]
 		local killed = KilledCount(bosses, record.kills)
-		return killed == #bosses and key or nil, killed, #bosses
+		local final = ns.FOREVER_FINAL and ns.FOREVER_FINAL[key]
+		local finalKilled = final and KilledCount({ final }, record.kills) == 1
+		return (killed == #bosses or finalKilled) and key or nil, killed, #bosses
 	end
 	local bosses = JournalBosses()
 	if not bosses then
@@ -626,6 +628,17 @@ local function UpdateVisit(isReload)
 		end
 	elseif left and left.id == current.id and GetServerTime() - leftAt < REENTRY_DELAY then
 		visit = left
+	elseif saved and saved.id == current.id and saved.at and GetServerTime() - saved.at < REENTRY_DELAY then
+		-- reconnexion (déconnexion voulue ou non) dans le même donjon : la visite continue, la partie
+		-- notée à la déconnexion est retirée
+		if saved.partialEvent then
+			Withdraw(saved.partialEvent)
+			saved.done.partial = nil
+		end
+		current.start, current.last = saved.start, saved.last
+		saved.at, saved.partialEvent = nil, nil
+		visit = current
+		visit.kills = saved
 	else
 		if visit then
 			-- passage direct d'une instance à une autre
@@ -810,6 +823,12 @@ local function OnLogout()
 	end
 	local partial = NotePartial(v, time)
 	logoutPartial = partial and { event = partial, record = v.kills } or nil
+	if v and v.kills then
+		-- gardé dans le fichier du personnage : visite reprise à la reconnexion (UpdateVisit)
+		local record = v.kills
+		record.at, record.start, record.last = time, v.start, v.last
+		record.partialEvent = partial or record.partialEvent
+	end
 	if loginEvent and GetServerTime() - loginTime < SHORT_DELAY then
 		if not seen[loginEvent] then
 			return "skip"
@@ -833,6 +852,7 @@ local function OnLogoutCancelled()
 	if logoutPartial then
 		Withdraw(logoutPartial.event)
 		logoutPartial.record.done.partial = nil
+		logoutPartial.record.partialEvent = nil
 		logoutPartial = nil
 	end
 	if loggedOut == "short" then

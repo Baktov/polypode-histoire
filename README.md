@@ -109,8 +109,8 @@ Dans un jour, les événements sont dans l'ordre de l'heure :
 | Équipe groupée au complet (noté par son leader) | 21:07 L'équipe « Midnight » se groupe (5 personnages) |
 | Entrée dans un gouffre, un donjon ou un raid | 21:15 Mordsith, Darà entrent dans le gouffre « Le Puits » |
 | Gouffre terminé (avec la section pour un gouffre en plusieurs parties) | 21:40 Mordsith, Darà terminent le gouffre « Le Puits » : « … » (palier 8, 25 min) |
-| Donjon terminé (WoW Forever : tous les boss obligatoires tués, dans n'importe quel ordre ; Retail : dernier boss du Journal des donjons ou tous ses boss) | 22:10 … terminent le donjon « … » (Héroïque, 32 min) |
-| Donjon fait en partie : au moins un boss tué, sorti sans revenir dans les 15 minutes (ou déconnexion, entrée dans une autre instance, donjon réinitialisé) ; noté à l'heure de la sortie | 21:40 … fait une partie du donjon « … » (2 boss sur 4, 45 min) |
+| Donjon terminé (WoW Forever : boss final tué — Mutanus, VanCleef… —, ou tous les boss obligatoires dans n'importe quel ordre pour les donjons sans fin imposée, Gouffre de Ragefeu et Prison de Hurlevent ; Retail : dernier boss du Journal des donjons ou tous ses boss) | 22:10 … terminent le donjon « … » (Héroïque, 32 min) |
+| Donjon fait en partie : au moins un boss tué, sorti sans revenir dans les 15 minutes (ou déconnexion sans retour dans le donjon dans les 15 minutes, entrée dans une autre instance, donjon réinitialisé) ; noté à l'heure de la sortie | 21:40 … fait une partie du donjon « … » (2 boss sur 4, 45 min) |
 | Clé mythique+ terminée (durée : temps du chrono) | 22:45 … terminent la clé « … » +10 (dans les temps, 28 min) |
 | Boss de raid vaincu | 23:20 … vainquent « … » (raid, difficulté, 12 min) |
 | Haut fait (**clic** : ouvrir la fenêtre des hauts faits du jeu sur lui) | Mordsith obtient le haut fait « … » |
@@ -253,6 +253,7 @@ other language).*
 
 ## Version
 
+`1.27.0` : WoW Forever : un **donjon** est noté terminé à la mort de son **boss final** (Mutanus le Dévoreur aux Cavernes des lamentations, Edwin VanCleef aux Mortemines…), même si des boss facultatifs ont été laissés ; sans fin imposée (Gouffre de Ragefeu, Prison de Hurlevent) : tous les boss. Une **déconnexion** pendant un donjon ne coupe plus la visite : en revenant dans les 15 minutes, les boss déjà tués comptent toujours et la « partie » notée à la déconnexion est retirée.
 `1.26.0` : catalogue des statistiques (catégories, noms) écrit avec les relevés, pour l'onglet **Stats** du site Polypode Histoire.
 `1.25.0` : vue **Stats** aussi sur **Retail** (onglet Statistiques des hauts faits) : chiffres groupés lus, montants en pièces d'or (détail en infobulle), statistiques en texte affichées sans courbe ; relevé reporté en combat.
 `1.24.0` : vue **Stats** (WoW Forever) : statistiques de tous les personnages relevées chaque jour, une colonne par personnage, progression sur 7 jours, recherche ; au survol, graphique de l'évolution avec une courbe par personnage à la couleur de sa classe.
