@@ -19,7 +19,10 @@ local L = ns.L
 --   calendar = { "numéro~AAAA-MM-JJ HH:MM~genre~type~titre" } : sorties et annonces à venir ;
 --   motd, motdAt = message du jour et heure où ce texte a été vu la première fois ;
 --   members  = { "nom-royaume~race~classe~niveau~grade~rang~métier1~métier2" } : liste des membres
---              (race et métiers par C_Club, sans le niveau des métiers, non fiable).
+--              (race et métiers par C_Club, sans le niveau des métiers, non fiable) ;
+--   legacy   = { [nom-royaume] = points } : points d'Héritage (WoW Forever, 1.33.0) des personnages
+--              de ce joueur dans la guilde, relevés quand ils sont joués (renom de la faction
+--              LEGACY_FACTION, le chiffre de la fenêtre « Héritage »), illisibles pour les autres.
 -- Lecture : demandes au jeu (Request), puis lecture WAIT secondes plus tard (Collect), 15 s après
 -- l'entrée dans le monde puis toutes les PERIOD secondes. Toute lecture est protégée (Try, pcall) :
 -- une fonction absente (WoW Forever) laisse sa rubrique vide. Valeurs secrètes jamais lues.
@@ -29,6 +32,7 @@ local FIRST_DELAY = 15
 local PERIOD = 15 * 60
 local NEWS_KEEP = 40 * 86400
 local IS_RETAIL = (select(4, GetBuildInfo()) or 0) >= 100000
+local LEGACY_FACTION = 2802 -- LegacyConsts.LEGACY_REWARD_TRACK_FACTION_ID (WoW Forever)
 
 local function Say(text, r, g, b)
 	if DEFAULT_CHAT_FRAME then
@@ -185,6 +189,35 @@ local function ClubInfoByGuid()
 	return byGuid
 end
 
+-- Nom « nom-royaume » du personnage joué dans la liste des membres (nil s'il n'y est pas encore).
+local function RosterNameOfPlayer()
+	local me = UnitGUID and UnitGUID("player")
+	local ok, total = Try(GetNumGuildMembers)
+	if not (me and ok and type(total) == "number") or (issecretvalue and issecretvalue(me)) then
+		return nil
+	end
+	for i = 1, total do
+		local okInfo, name, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, guid = Try(GetGuildRosterInfo, i)
+		if okInfo and name and guid == me then
+			return name
+		end
+	end
+	return nil
+end
+
+-- Points d'Héritage du personnage joué (WoW Forever) ; nil ailleurs ou si illisibles.
+local function ReadLegacy()
+	if IS_RETAIL then
+		return nil
+	end
+	local factions = C_MajorFactions
+	local ok, level = Try(factions and factions.GetCurrentRenownLevel, LEGACY_FACTION)
+	if ok and type(level) == "number" and not (issecretvalue and issecretvalue(level)) then
+		return level
+	end
+	return nil
+end
+
 local function ReadMembers()
 	local lines = {}
 	local ok, total = Try(GetNumGuildMembers)
@@ -237,6 +270,12 @@ local function Collect(verbose)
 	local members = ReadMembers()
 	if #members > 0 or not entry.members then
 		entry.members = members
+	end
+	local legacy = ReadLegacy()
+	local me = legacy and RosterNameOfPlayer()
+	if me then
+		entry.legacy = entry.legacy or {}
+		entry.legacy[me] = legacy
 	end
 	local okMotd, motd = Try(GetGuildRosterMOTD)
 	if okMotd and type(motd) == "string" then
