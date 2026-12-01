@@ -4,8 +4,10 @@ local _, ns = ...
 local P = Polypode -- dépendance obligatoire (## Dependencies: Polypode), chargée avant nous
 local L = ns.L
 
--- CHRONIQUE DE GUILDE (1.30.0 ; essais 1.29.x) : si le joueur l'accepte (/poly guilde partage,
--- PolypodeHistoireDB.shareGuild, désactivé par défaut), l'addon relève ce que le jeu montre à tout
+-- CHRONIQUE DE GUILDE (1.30.0 ; essais 1.29.x) : sauf si le joueur le refuse (1.31.0 : partage
+-- actif par défaut ; case « Partager les événements de ma guilde » des options, sous-catégorie
+-- Histoire de Polypode, aussi au clic droit sur le bouton Histoire, et /poly guilde partage ;
+-- PolypodeHistoireDB.shareGuild = false pour refuser), l'addon relève ce que le jeu montre à tout
 -- membre de sa guilde et le range dans PolypodeHistoireData.guildChronicle[clé de guilde], envoyé
 -- au site avec le journal. Le site réunit les relevés de tous les joueurs de la guilde sans doublon
 -- (empreintes, rapprochement à l'heure près) et en tire la chronique ; l'addon ne fait que relever.
@@ -61,8 +63,9 @@ local function Try(fn, ...)
 	return pcall(fn, ...)
 end
 
+-- Partage actif par défaut (1.31.0) : seul un refus explicite (false) le coupe.
 local function IsSharing()
-	return PolypodeHistoireDB and PolypodeHistoireDB.shareGuild == true
+	return not (PolypodeHistoireDB and PolypodeHistoireDB.shareGuild == false)
 end
 
 -- Guilde du personnage joué : nom, royaume (WoW Forever : nil, le royaume y est celui de la couche),
@@ -268,19 +271,22 @@ local function Read(verbose)
 	end)
 end
 
--- Rappel, une fois par session, au joueur en guilde qui n'a pas encore choisi.
-local hinted = false
+-- Avertissement, une seule fois par compte, au joueur en guilde : partage actif et moyen de le couper.
 local function Hint()
-	if hinted or not PolypodeHistoireDB or PolypodeHistoireDB.shareGuild ~= nil or not CurrentGuild() then
+	if not PolypodeHistoireDB or PolypodeHistoireDB.shareGuildNotified or not IsSharing() or not CurrentGuild() then
 		return
 	end
-	hinted = true
-	Say(L["chronique de guilde du site Histoire : tapez /poly guilde partage pour partager les événements "
-		.. "de votre guilde (arrivées, départs, grades, nouvelles, calendrier), visibles des seuls membres."], 1, 0.82, 0)
+	PolypodeHistoireDB.shareGuildNotified = true
+	Say(L["chronique de guilde du site Histoire : les événements de votre guilde (arrivées, départs, grades, "
+		.. "nouvelles, calendrier) sont partagés, visibles des seuls membres. Pour ne pas les partager : "
+		.. "Options, AddOns, Polypode, Histoire, ou /poly guilde partage."], 1, 0.82, 0)
 end
 
 local function SetSharing(on)
 	PolypodeHistoireDB = PolypodeHistoireDB or {}
+	if IsSharing() == on then
+		return
+	end
 	PolypodeHistoireDB.shareGuild = on
 	if on then
 		Say(L["partage des événements de guilde activé."], 0.4, 1, 0.4)
@@ -341,6 +347,41 @@ events:SetScript("OnEvent", function(_, event, isLogin, isReload)
 				Read(false)
 			end)
 		end
+	end
+end)
+
+-- Options (1.31.0) : sous-catégorie « Histoire » des options de Polypode (créées à son PLAYER_LOGIN),
+-- case du partage ; aussi dans la petite fenêtre du clic droit sur le bouton Histoire (ns.optionsPopup).
+local function BuildOptions()
+	if ns.optionsPopup or not (Settings and Settings.RegisterProxySetting and Settings.CreateCheckbox) then
+		return
+	end
+	local category
+	if P.optionsCategory and Settings.RegisterVerticalLayoutSubcategory then
+		category = Settings.RegisterVerticalLayoutSubcategory(P.optionsCategory, L["Histoire"])
+	elseif Settings.RegisterVerticalLayoutCategory then
+		category = Settings.RegisterVerticalLayoutCategory(L["Polypode Histoire"])
+		Settings.RegisterAddOnCategory(category)
+	end
+	if not category then
+		return
+	end
+	local setting = Settings.RegisterProxySetting(category, "POLYPODE_HISTOIRE_SHAREGUILD", Settings.VarType.Boolean,
+		L["Partager les événements de ma guilde"], true, IsSharing, function(value)
+			SetSharing(value and true or false)
+		end)
+	local tooltip = L["Chronique de guilde du site Histoire : arrivées, départs, grades, nouvelles de guilde, "
+		.. "calendrier, message du jour, niveaux et métiers des membres, visibles des seuls joueurs qui ont un "
+		.. "personnage dans la guilde. Décochée : rien n'est relevé et les relevés sont effacés."]
+	Settings.CreateCheckbox(category, setting, tooltip)
+	ns.optionsPopup = { key = "Polypode_Histoire", title = L["Polypode Histoire"], category = category,
+		items = { { kind = "check", setting = setting, tooltip = tooltip } } }
+end
+
+events:RegisterEvent("PLAYER_LOGIN")
+events:HookScript("OnEvent", function(_, event)
+	if event == "PLAYER_LOGIN" then
+		C_Timer.After(0, BuildOptions) -- après Polypode, qui crée P.optionsCategory à son PLAYER_LOGIN
 	end
 end)
 

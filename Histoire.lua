@@ -1120,11 +1120,18 @@ if P.AddTitleButton then
 	P.AddTitleButton({
 		text = L["Histoire"],
 		width = 70,
-		onClick = function()
-			P.ToggleHistoire()
+		rightClick = true,
+		onClick = function(button, mouseButton)
+			-- Clic droit (1.31.0) : petite fenêtre d'options (partage de la guilde, Guilde.lua).
+			if mouseButton == "RightButton" and ns.optionsPopup and P.ToggleOptionsPopup then
+				P.ToggleOptionsPopup(button, ns.optionsPopup)
+			else
+				P.ToggleHistoire()
+			end
 		end,
 		tooltip = { L["Polypode Histoire"], L["Journal commun de tous les personnages joués : connexions, groupes "
-			.. "d'équipe, gouffres, donjons, clés M+, boss de raid, hauts faits, niveaux, niveau d'objet."] },
+			.. "d'équipe, gouffres, donjons, clés M+, boss de raid, hauts faits, niveaux, niveau d'objet."],
+			L["Clic droit : options de Polypode Histoire"] },
 		onCreate = function(button)
 			P.ui.histoireButton = button
 		end,

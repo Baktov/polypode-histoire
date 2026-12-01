@@ -273,9 +273,12 @@ P.AddTranslations(ns.L, "esES", {
 	["pas dans une guilde."] = "no estás en una hermandad.",
 	["lecture des données de guilde (%d s)..."] = "leyendo los datos de la hermandad (%d s)...",
 	["guilde %s : %d membres, %d lignes du journal des membres, %d nouvelles, %d au calendrier."] = "hermandad %s: %d miembros, %d líneas del registro de miembros, %d noticias, %d en el calendario.",
-	["chronique de guilde du site Histoire : tapez /poly guilde partage pour partager les événements de votre guilde (arrivées, départs, grades, nouvelles, calendrier), visibles des seuls membres."] = "crónica de hermandad del sitio Histoire: escribe /poly guilde partage para compartir los eventos de tu hermandad (llegadas, salidas, rangos, noticias, calendario), visibles solo para los miembros.",
 	["partage des événements de guilde activé."] = "compartir los eventos de hermandad activado.",
 	["partage des événements de guilde désactivé ; relevés effacés."] = "compartir los eventos de hermandad desactivado; registros borrados.",
 	["partage des événements de guilde désactivé : /poly guilde partage pour l'activer."] = "compartir los eventos de hermandad está desactivado: /poly guilde partage para activarlo.",
 	["chronique de guilde : état et lecture ; « partage » active ou coupe le partage"] = "crónica de hermandad: estado y lectura; «partage» activa o desactiva el compartir",
+	["chronique de guilde du site Histoire : les événements de votre guilde (arrivées, départs, grades, nouvelles, calendrier) sont partagés, visibles des seuls membres. Pour ne pas les partager : Options, AddOns, Polypode, Histoire, ou /poly guilde partage."] = "crónica de hermandad del sitio Histoire: los eventos de tu hermandad (llegadas, salidas, rangos, noticias, calendario) se comparten, visibles solo para los miembros. Para no compartirlos: Opciones, AddOns, Polypode, Historia, o /poly guilde partage.",
+	["Partager les événements de ma guilde"] = "Compartir los eventos de mi hermandad",
+	["Chronique de guilde du site Histoire : arrivées, départs, grades, nouvelles de guilde, calendrier, message du jour, niveaux et métiers des membres, visibles des seuls joueurs qui ont un personnage dans la guilde. Décochée : rien n'est relevé et les relevés sont effacés."] = "Crónica de hermandad del sitio Histoire: llegadas, salidas, rangos, noticias de hermandad, calendario, mensaje del día, niveles y profesiones de los miembros, visibles solo para los jugadores que tienen un personaje en la hermandad. Desmarcada: no se registra nada y los registros se borran.",
+	["Clic droit : options de Polypode Histoire"] = "Clic derecho: opciones de Polypode Historia",
 })

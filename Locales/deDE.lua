@@ -273,9 +273,12 @@ P.AddTranslations(ns.L, "deDE", {
 	["pas dans une guilde."] = "nicht in einer Gilde.",
 	["lecture des données de guilde (%d s)..."] = "Gildendaten werden gelesen (%d s)...",
 	["guilde %s : %d membres, %d lignes du journal des membres, %d nouvelles, %d au calendrier."] = "Gilde %s: %d Mitglieder, %d Zeilen im Mitgliederprotokoll, %d Neuigkeiten, %d im Kalender.",
-	["chronique de guilde du site Histoire : tapez /poly guilde partage pour partager les événements de votre guilde (arrivées, départs, grades, nouvelles, calendrier), visibles des seuls membres."] = "Gildenchronik der Histoire-Website: tippe /poly guilde partage, um die Ereignisse deiner Gilde zu teilen (Beitritte, Austritte, Ränge, Neuigkeiten, Kalender), nur für Mitglieder sichtbar.",
 	["partage des événements de guilde activé."] = "Teilen der Gildenereignisse eingeschaltet.",
 	["partage des événements de guilde désactivé ; relevés effacés."] = "Teilen der Gildenereignisse ausgeschaltet; Erfassungen gelöscht.",
 	["partage des événements de guilde désactivé : /poly guilde partage pour l'activer."] = "Teilen der Gildenereignisse ist aus: /poly guilde partage, um es einzuschalten.",
 	["chronique de guilde : état et lecture ; « partage » active ou coupe le partage"] = "Gildenchronik: Status und Erfassung; »partage« schaltet das Teilen ein oder aus",
+	["chronique de guilde du site Histoire : les événements de votre guilde (arrivées, départs, grades, nouvelles, calendrier) sont partagés, visibles des seuls membres. Pour ne pas les partager : Options, AddOns, Polypode, Histoire, ou /poly guilde partage."] = "Gildenchronik der Histoire-Website: die Ereignisse deiner Gilde (Beitritte, Austritte, Ränge, Neuigkeiten, Kalender) werden geteilt, nur für Mitglieder sichtbar. Um sie nicht zu teilen: Optionen, AddOns, Polypode, Chronik, oder /poly guilde partage.",
+	["Partager les événements de ma guilde"] = "Ereignisse meiner Gilde teilen",
+	["Chronique de guilde du site Histoire : arrivées, départs, grades, nouvelles de guilde, calendrier, message du jour, niveaux et métiers des membres, visibles des seuls joueurs qui ont un personnage dans la guilde. Décochée : rien n'est relevé et les relevés sont effacés."] = "Gildenchronik der Histoire-Website: Beitritte, Austritte, Ränge, Gildenneuigkeiten, Kalender, Nachricht des Tages, Stufen und Berufe der Mitglieder, nur für Spieler sichtbar, die einen Charakter in der Gilde haben. Abgewählt: nichts wird erfasst und die Erfassungen werden gelöscht.",
+	["Clic droit : options de Polypode Histoire"] = "Rechtsklick: Optionen von Polypode Chronik",
 })

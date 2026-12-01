@@ -193,11 +193,12 @@ Les boss tués pendant la visite restent comptés, même si l'addon est mis à j
 Le site Histoire peut montrer une **chronique de votre guilde** (arrivées, départs, invitations,
 promotions et rétrogradations, nouvelles de guilde, sorties du calendrier, message du jour,
 changements de niveau ou de métiers des membres), visible des **seuls joueurs qui ont un personnage
-dans la guilde**. Elle est faite des relevés de tous les membres qui l'acceptent, réunis sans doublon.
+dans la guilde**. Elle est faite des relevés de tous les membres qui partagent, réunis sans doublon.
 
-- `/poly guilde partage` (alias `/poly guild share`) active ou coupe le partage (désactivé par
-  défaut ; un rappel s'affiche une fois par session tant que vous n'avez pas choisi). Le couper efface
-  les relevés du fichier.
+- Le partage est **actif par défaut** (un message le rappelle une fois). Pour ne pas partager :
+  décocher **« Partager les événements de ma guilde »** dans Options, AddOns, Polypode, Histoire
+  (aussi au **clic droit sur le bouton Histoire**), ou `/poly guilde partage` (alias
+  `/poly guild share`), qui bascule. Décocher efface les relevés du fichier.
 - Partage actif, l'addon relève ce que le jeu montre à tout membre (journal des membres, nouvelles,
   calendrier, message du jour, liste des membres avec race et métiers, sans les notes), 15 secondes
   après la connexion puis toutes les 15 minutes. Les relevés partent au site avec le journal.
@@ -287,6 +288,7 @@ other language).*
 
 ## Version
 
+`1.31.0` : chronique de guilde : partage **actif par défaut** ; case « Partager les événements de ma guilde » pour le couper (Options, AddOns, Polypode, Histoire, et petite fenêtre au clic droit sur le bouton Histoire).
 `1.30.1` : chronique de guilde : race des membres envoyée par son nom dans la langue du jeu (plus son numéro).
 `1.30.0` : **chronique de guilde** : avec `/poly guilde partage` (désactivé par défaut), relevé de la guilde (journal des membres, nouvelles, calendrier, message du jour, membres avec race et métiers) envoyé au site Histoire avec le journal ; `/poly guilde` lit tout de suite. Fin des essais 1.29.x.
 `1.29.1` : essai `/poly guilde` complété : nouvelles de guilde demandées comme l'onglet Nouvelles du jeu (elles restaient vides), et liste des membres de la communauté de guilde (race, deux métiers et leur niveau, cote Mythique+).

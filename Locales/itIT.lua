@@ -273,9 +273,12 @@ P.AddTranslations(ns.L, "itIT", {
 	["pas dans une guilde."] = "non sei in una gilda.",
 	["lecture des données de guilde (%d s)..."] = "lettura dei dati della gilda (%d s)...",
 	["guilde %s : %d membres, %d lignes du journal des membres, %d nouvelles, %d au calendrier."] = "gilda %s: %d membri, %d righe del registro dei membri, %d notizie, %d nel calendario.",
-	["chronique de guilde du site Histoire : tapez /poly guilde partage pour partager les événements de votre guilde (arrivées, départs, grades, nouvelles, calendrier), visibles des seuls membres."] = "cronaca di gilda del sito Histoire: digita /poly guilde partage per condividere gli eventi della tua gilda (arrivi, partenze, gradi, notizie, calendario), visibili solo ai membri.",
 	["partage des événements de guilde activé."] = "condivisione degli eventi di gilda attivata.",
 	["partage des événements de guilde désactivé ; relevés effacés."] = "condivisione degli eventi di gilda disattivata; rilevamenti cancellati.",
 	["partage des événements de guilde désactivé : /poly guilde partage pour l'activer."] = "la condivisione degli eventi di gilda è disattivata: /poly guilde partage per attivarla.",
 	["chronique de guilde : état et lecture ; « partage » active ou coupe le partage"] = "cronaca di gilda: stato e lettura; «partage» attiva o disattiva la condivisione",
+	["chronique de guilde du site Histoire : les événements de votre guilde (arrivées, départs, grades, nouvelles, calendrier) sont partagés, visibles des seuls membres. Pour ne pas les partager : Options, AddOns, Polypode, Histoire, ou /poly guilde partage."] = "cronaca di gilda del sito Histoire: gli eventi della tua gilda (arrivi, partenze, gradi, notizie, calendario) sono condivisi, visibili solo ai membri. Per non condividerli: Opzioni, AddOns, Polypode, Storia, o /poly guilde partage.",
+	["Partager les événements de ma guilde"] = "Condividi gli eventi della mia gilda",
+	["Chronique de guilde du site Histoire : arrivées, départs, grades, nouvelles de guilde, calendrier, message du jour, niveaux et métiers des membres, visibles des seuls joueurs qui ont un personnage dans la guilde. Décochée : rien n'est relevé et les relevés sont effacés."] = "Cronaca di gilda del sito Histoire: arrivi, partenze, gradi, notizie di gilda, calendario, messaggio del giorno, livelli e professioni dei membri, visibili solo ai giocatori che hanno un personaggio nella gilda. Deselezionata: non viene rilevato nulla e i rilevamenti vengono cancellati.",
+	["Clic droit : options de Polypode Histoire"] = "Clic destro: opzioni di Polypode Storia",
 })

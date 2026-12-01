@@ -273,9 +273,12 @@ P.AddTranslations(ns.L, "enUS", {
 	["pas dans une guilde."] = "not in a guild.",
 	["lecture des données de guilde (%d s)..."] = "reading guild data (%d s)...",
 	["guilde %s : %d membres, %d lignes du journal des membres, %d nouvelles, %d au calendrier."] = "guild %s: %d members, %d member log lines, %d news, %d in the calendar.",
-	["chronique de guilde du site Histoire : tapez /poly guilde partage pour partager les événements de votre guilde (arrivées, départs, grades, nouvelles, calendrier), visibles des seuls membres."] = "guild chronicle of the Histoire site: type /poly guilde partage to share your guild's events (joins, departures, ranks, news, calendar), visible to members only.",
 	["partage des événements de guilde activé."] = "guild event sharing turned on.",
 	["partage des événements de guilde désactivé ; relevés effacés."] = "guild event sharing turned off; readings erased.",
 	["partage des événements de guilde désactivé : /poly guilde partage pour l'activer."] = "guild event sharing is off: /poly guilde partage to turn it on.",
 	["chronique de guilde : état et lecture ; « partage » active ou coupe le partage"] = "guild chronicle: status and reading; \"partage\" turns sharing on or off",
+	["chronique de guilde du site Histoire : les événements de votre guilde (arrivées, départs, grades, nouvelles, calendrier) sont partagés, visibles des seuls membres. Pour ne pas les partager : Options, AddOns, Polypode, Histoire, ou /poly guilde partage."] = "guild chronicle of the Histoire site: your guild's events (joins, departures, ranks, news, calendar) are shared, visible to members only. To stop sharing them: Options, AddOns, Polypode, History, or /poly guilde partage.",
+	["Partager les événements de ma guilde"] = "Share my guild's events",
+	["Chronique de guilde du site Histoire : arrivées, départs, grades, nouvelles de guilde, calendrier, message du jour, niveaux et métiers des membres, visibles des seuls joueurs qui ont un personnage dans la guilde. Décochée : rien n'est relevé et les relevés sont effacés."] = "Guild chronicle of the Histoire site: joins, departures, ranks, guild news, calendar, message of the day, members' levels and professions, visible only to players who have a character in the guild. Unchecked: nothing is read and the readings are erased.",
+	["Clic droit : options de Polypode Histoire"] = "Right-click: Polypode History options",
 })

@@ -181,10 +181,12 @@ a `/reload` in the dungeon).
 The Histoire site can show a **chronicle of your guild** (joins, departures, invitations, promotions
 and demotions, guild news, calendar events, message of the day, members' level or profession
 changes), visible **only to players who have a character in the guild**. It is built from the
-readings of every member who agrees, merged without duplicates.
+readings of every member who shares, merged without duplicates.
 
-- `/poly guilde partage` (alias `/poly guild share`) turns sharing on or off (off by default; a
-  reminder shows once per session until you choose). Turning it off erases the readings from the file.
+- Sharing is **on by default** (a message reminds it once). To stop sharing: uncheck **"Share my
+  guild's events"** in Options, AddOns, Polypode, History (also with a **right-click on the History
+  button**), or `/poly guilde partage` (alias `/poly guild share`), which toggles it. Unchecking erases
+  the readings from the file.
 - With sharing on, the addon reads what the game shows to any member (member log, news, calendar,
   message of the day, member list with race and professions, without notes), 15 seconds after login
   then every 15 minutes. The readings go to the site with the journal.
