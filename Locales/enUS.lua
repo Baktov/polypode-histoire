@@ -269,4 +269,14 @@ P.AddTranslations(ns.L, "enUS", {
 	["Aucune statistique relevée pour l'instant."] = "No statistic recorded yet.",
 	["Statistiques de tous les personnages (onglet Statistiques des hauts faits), relevées chaque jour ; survol d'une ligne : courbe de son évolution, une par personnage."] = "Statistics of all characters (Statistics tab of the achievements), recorded every day; hover a row: chart of its progress, one line per character.",
 	["Valeur en texte : pas de courbe."] = "Text value: no chart.",
+	-- Guilde.lua
+	["essai guilde (%s) : %s, grade %s"] = "guild test (%s): %s, rank %s",
+	["nouvelles : %s ; journal des membres : %s ; message du jour : %s ; infos : %s"] = "news: %s; member log: %s; message of the day: %s; info: %s",
+	["membres : %s (%s en ligne, race connue : %s) ; métiers : %s ; calendrier : %s"] = "members: %s (%s online, race known: %s); professions: %s; calendar: %s",
+	["détail gardé pour le site : fermez le jeu (ou /reload) pour l'écrire."] = "details kept for the site: close the game (or /reload) to write them.",
+	["pas dans une guilde."] = "not in a guild.",
+	["lecture des données de guilde (%d s)..."] = "reading guild data (%d s)...",
+	["essai : ce que le jeu donne de la guilde (nouvelles, membres, métiers, calendrier)"] = "test: what the game gives about the guild (news, members, professions, calendar)",
+	["oui"] = "yes",
+	["vide"] = "empty",
 })

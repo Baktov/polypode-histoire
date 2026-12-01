@@ -269,4 +269,14 @@ P.AddTranslations(ns.L, "esES", {
 	["Aucune statistique relevée pour l'instant."] = "Ninguna estadística registrada todavía.",
 	["Statistiques de tous les personnages (onglet Statistiques des hauts faits), relevées chaque jour ; survol d'une ligne : courbe de son évolution, une par personnage."] = "Estadísticas de todos los personajes (pestaña Estadísticas de los logros), registradas cada día; al pasar el ratón por una fila: gráfico de su evolución, una curva por personaje.",
 	["Valeur en texte : pas de courbe."] = "Valor de texto: sin gráfico.",
+	-- Guilde.lua
+	["essai guilde (%s) : %s, grade %s"] = "prueba de hermandad (%s): %s, rango %s",
+	["nouvelles : %s ; journal des membres : %s ; message du jour : %s ; infos : %s"] = "noticias: %s; registro de miembros: %s; mensaje del día: %s; información: %s",
+	["membres : %s (%s en ligne, race connue : %s) ; métiers : %s ; calendrier : %s"] = "miembros: %s (%s conectados, raza conocida: %s); profesiones: %s; calendario: %s",
+	["détail gardé pour le site : fermez le jeu (ou /reload) pour l'écrire."] = "detalle guardado para el sitio: cierra el juego (o /reload) para escribirlo.",
+	["pas dans une guilde."] = "no estás en una hermandad.",
+	["lecture des données de guilde (%d s)..."] = "leyendo los datos de la hermandad (%d s)...",
+	["essai : ce que le jeu donne de la guilde (nouvelles, membres, métiers, calendrier)"] = "prueba: lo que el juego da de la hermandad (noticias, miembros, profesiones, calendario)",
+	["oui"] = "sí",
+	["vide"] = "vacío",
 })

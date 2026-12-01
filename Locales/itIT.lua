@@ -269,4 +269,14 @@ P.AddTranslations(ns.L, "itIT", {
 	["Aucune statistique relevée pour l'instant."] = "Nessuna statistica registrata per ora.",
 	["Statistiques de tous les personnages (onglet Statistiques des hauts faits), relevées chaque jour ; survol d'une ligne : courbe de son évolution, une par personnage."] = "Statistiche di tutti i personaggi (scheda Statistiche delle imprese), registrate ogni giorno; passando sopra una riga: grafico della sua evoluzione, una curva per personaggio.",
 	["Valeur en texte : pas de courbe."] = "Valore di testo: nessun grafico.",
+	-- Guilde.lua
+	["essai guilde (%s) : %s, grade %s"] = "prova gilda (%s): %s, grado %s",
+	["nouvelles : %s ; journal des membres : %s ; message du jour : %s ; infos : %s"] = "notizie: %s; registro dei membri: %s; messaggio del giorno: %s; informazioni: %s",
+	["membres : %s (%s en ligne, race connue : %s) ; métiers : %s ; calendrier : %s"] = "membri: %s (%s in linea, razza nota: %s); professioni: %s; calendario: %s",
+	["détail gardé pour le site : fermez le jeu (ou /reload) pour l'écrire."] = "dettaglio salvato per il sito: chiudi il gioco (o /reload) per scriverlo.",
+	["pas dans une guilde."] = "non sei in una gilda.",
+	["lecture des données de guilde (%d s)..."] = "lettura dei dati della gilda (%d s)...",
+	["essai : ce que le jeu donne de la guilde (nouvelles, membres, métiers, calendrier)"] = "prova: cosa fornisce il gioco sulla gilda (notizie, membri, professioni, calendario)",
+	["oui"] = "sì",
+	["vide"] = "vuoto",
 })

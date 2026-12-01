@@ -176,6 +176,15 @@ noted. Before the first pull:
 Bosses killed during the visit still count, even if the addon is updated after the first boss (after
 a `/reload` in the dungeon).
 
+### Guild: test (`/poly guilde`)
+
+First step of the future **guild chronicle** of the Histoire site. `/poly guilde` (alias
+`/poly guild`) reads for 5 seconds what the game gives about your guild: guild news, member log
+(joins, departures, promotions), message of the day, member list (level, class, race when known, last
+online), guild professions and calendar. A summary shows in the chat; the details are kept in the
+journal file (written when the game closes or on `/reload`), without the members' notes. Nothing is
+sent or added to the journal.
+
 ### Journal size and export
 
 The window header gives the number of events and the estimated size of the journal in its save

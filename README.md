@@ -188,6 +188,15 @@ lancer le premier combat :
 Les boss tués pendant la visite restent comptés, même si l'addon est mis à jour après le premier boss
 (après un `/reload` dans le donjon).
 
+### Guilde : essai (`/poly guilde`)
+
+Première étape de la future **chronique de guilde** du site Histoire. `/poly guilde` (alias
+`/poly guild`) lit pendant 5 secondes ce que le jeu donne de votre guilde : nouvelles de guilde,
+journal des membres (arrivées, départs, promotions), message du jour, liste des membres (niveau,
+classe, race si connue, dernière connexion), métiers de guilde et calendrier. Un résumé s'affiche
+dans la discussion ; le détail est gardé dans le fichier du journal (écrit à la fermeture du jeu ou
+au `/reload`), sans les notes des membres. Rien n'est envoyé ni noté au journal.
+
 ### Taille du journal et export
 
 L'en-tête de la fenêtre donne le nombre d'événements et la taille estimée du journal dans son
@@ -272,6 +281,7 @@ other language).*
 
 ## Version
 
+`1.29.0` : commande d'essai `/poly guilde` (alias `guild`) : ce que le jeu donne de la guilde (nouvelles, journal des membres, message du jour, membres, métiers, calendrier), résumé dans la discussion et détail gardé dans le fichier, préparation de la chronique de guilde du site.
 `1.28.1` : sortie du patch 12.1.7 « Échos du Noyau-monde » (2 décembre 2026 en Europe) ajoutée aux patchs affichés.
 `1.28.0` : **vérification des donjons** : à l'entrée, message dans la discussion qui dit si l'addon connaît le donjon et sur quel boss il notera la fin ; commande `/poly donjon` (détail des numéros pour compléter l'addon si le donjon est inconnu).
 `1.27.1` : Retail (Midnight) : les **donjons terminés** sont de nouveau notés (le donjon n'était plus trouvé dans le Journal des donjons : nombre de boss inconnu, aucune fin notée). Difficulté de l'instance relue juste après l'entrée quand le jeu ne la donne pas encore ; une visite n'est plus coupée par ce changement de difficulté.
