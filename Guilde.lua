@@ -4,7 +4,7 @@ local _, ns = ...
 local P = Polypode -- dépendance obligatoire (## Dependencies: Polypode), chargée avant nous
 local L = ns.L
 
--- Essai (1.29.0) avant la chronique de guilde du site : /poly guilde (alias guild) demande au jeu
+-- Essai (1.29.0 ; 1.29.1 : nouvelles triées, membres de la communauté) avant la chronique de guilde du site : /poly guilde (alias guild) demande au jeu
 -- les nouvelles de guilde, le journal des membres, la liste des membres, les métiers de guilde et le
 -- calendrier, attend WAIT secondes, puis lit tout : résumé dans la discussion, détail rangé dans
 -- PolypodeHistoireData.guildTest[jeu] (lu hors jeu, fichier écrit à la fermeture). Rien n'est
@@ -12,7 +12,7 @@ local L = ns.L
 -- (WoW Forever) est notée comme telle. Échantillons bornés (SAMPLE) : ni notes des membres ni
 -- textes longs, seulement leur présence.
 
-local WAIT = 5
+local WAIT = 8
 local SAMPLE = 40
 local IS_RETAIL = (select(4, GetBuildInfo()) or 0) >= 100000
 
@@ -53,8 +53,49 @@ local function Request()
 	Try(C_GuildInfo and C_GuildInfo.GuildRoster or GuildRoster)
 	Try(QueryGuildEventLog)
 	Try(C_GuildInfo and C_GuildInfo.QueryGuildNews)
+	-- Comme l'onglet Nouvelles de Blizzard (GuildNews.lua) : la liste n'est remplie qu'après le tri.
+	Try(QueryGuildNews)
+	Try(GuildNewsSort, 0)
 	Try(QueryGuildRecipes)
 	Try(C_Calendar and C_Calendar.OpenCalendar)
+end
+
+-- Membres vus comme une communauté (1.29.1) : race (numéro, sans cache), deux métiers et leur niveau,
+-- cote Mythique+ ; c'est la source de la liste des membres de Blizzard.
+local function ReadClub(section)
+	local club = C_Club
+	local okId, clubId = Try(club and club.GetGuildClubId)
+	if not (okId and clubId) then
+		section.count = "absent"
+		return
+	end
+	local okList, members = Try(club.GetClubMembers, clubId)
+	if not (okList and type(members) == "table") then
+		section.count = "erreur : " .. Text(members)
+		return
+	end
+	section.count = #members
+	local races, professions, scores = 0, 0, 0
+	for i, memberId in ipairs(members) do
+		local okInfo, info = Try(club.GetMemberInfo, clubId, memberId)
+		if okInfo and type(info) == "table" then
+			if info.race then
+				races = races + 1
+			end
+			if info.profession1ID or info.profession2ID then
+				professions = professions + 1
+			end
+			if info.overallDungeonScore and info.overallDungeonScore > 0 then
+				scores = scores + 1
+			end
+			if #section.lines < SAMPLE then
+				section.lines[#section.lines + 1] = Join(info.name, info.race, info.classID, info.level,
+					info.guildRank, info.profession1Name, info.profession1Rank, info.profession2Name,
+					info.profession2Rank, info.overallDungeonScore, info.achievementPoints)
+			end
+		end
+	end
+	section.races, section.professions, section.scores = races, professions, scores
 end
 
 local function ReadNews(section)
@@ -193,13 +234,14 @@ local function Collect()
 		roster = { lines = {} },
 		crafts = { lines = {} },
 		calendar = { lines = {} },
+		club = { lines = {} },
 	}
 	local okMotd, motd = Try(GetGuildRosterMOTD)
 	report.motd = okMotd and (motd and motd ~= "" and "oui" or "vide") or ("erreur : " .. Text(motd))
 	local okInfo, info = Try(GetGuildInfoText)
 	report.info = okInfo and (info and info ~= "" and "oui" or "vide") or ("erreur : " .. Text(info))
 	for name, read in pairs({ news = ReadNews, log = ReadEventLog, roster = ReadRoster, crafts = ReadCrafts,
-		calendar = ReadCalendar }) do
+		calendar = ReadCalendar, club = ReadClub }) do
 		local okRead, err = pcall(read, report[name])
 		if not okRead then
 			report[name].count = "erreur : " .. Text(err)
@@ -217,7 +259,9 @@ local function Collect()
 	Say(L["membres : %s (%s en ligne, race connue : %s) ; métiers : %s ; calendrier : %s"]:format(
 		Text(report.roster.count), Text(report.roster.online), Text(report.roster.races),
 		Text(report.crafts.headers or report.crafts.count), Text(report.calendar.count)))
-	for _, line in ipairs({ report.news.lines[1], report.log.lines[1] }) do
+	Say(L["communauté : %s membres, race : %s, métiers : %s, cote Mythique+ : %s"]:format(Text(report.club.count),
+		Text(report.club.races), Text(report.club.professions), Text(report.club.scores)))
+	for _, line in ipairs({ report.news.lines[1], report.log.lines[#report.log.lines], report.club.lines[1] }) do
 		Say("  " .. line, 0.8, 0.8, 0.8)
 	end
 	Say(L["détail gardé pour le site : fermez le jeu (ou /reload) pour l'écrire."], 1, 0.82, 0)

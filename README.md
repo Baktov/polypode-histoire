@@ -281,6 +281,7 @@ other language).*
 
 ## Version
 
+`1.29.1` : essai `/poly guilde` complété : nouvelles de guilde demandées comme l'onglet Nouvelles du jeu (elles restaient vides), et liste des membres de la communauté de guilde (race, deux métiers et leur niveau, cote Mythique+).
 `1.29.0` : commande d'essai `/poly guilde` (alias `guild`) : ce que le jeu donne de la guilde (nouvelles, journal des membres, message du jour, membres, métiers, calendrier), résumé dans la discussion et détail gardé dans le fichier, préparation de la chronique de guilde du site.
 `1.28.1` : sortie du patch 12.1.7 « Échos du Noyau-monde » (2 décembre 2026 en Europe) ajoutée aux patchs affichés.
 `1.28.0` : **vérification des donjons** : à l'entrée, message dans la discussion qui dit si l'addon connaît le donjon et sur quel boss il notera la fin ; commande `/poly donjon` (détail des numéros pour compléter l'addon si le donjon est inconnu).

@@ -279,4 +279,5 @@ P.AddTranslations(ns.L, "esES", {
 	["essai : ce que le jeu donne de la guilde (nouvelles, membres, métiers, calendrier)"] = "prueba: lo que el juego da de la hermandad (noticias, miembros, profesiones, calendario)",
 	["oui"] = "sí",
 	["vide"] = "vacío",
+	["communauté : %s membres, race : %s, métiers : %s, cote Mythique+ : %s"] = "comunidad: %s miembros, raza: %s, profesiones: %s, índice de Míticas+: %s",
 })

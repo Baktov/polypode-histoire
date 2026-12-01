@@ -279,4 +279,5 @@ P.AddTranslations(ns.L, "enUS", {
 	["essai : ce que le jeu donne de la guilde (nouvelles, membres, métiers, calendrier)"] = "test: what the game gives about the guild (news, members, professions, calendar)",
 	["oui"] = "yes",
 	["vide"] = "empty",
+	["communauté : %s membres, race : %s, métiers : %s, cote Mythique+ : %s"] = "community: %s members, race: %s, professions: %s, Mythic+ rating: %s",
 })
