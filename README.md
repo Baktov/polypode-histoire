@@ -287,6 +287,7 @@ other language).*
 
 ## Version
 
+`1.30.1` : chronique de guilde : race des membres envoyée par son nom dans la langue du jeu (plus son numéro).
 `1.30.0` : **chronique de guilde** : avec `/poly guilde partage` (désactivé par défaut), relevé de la guilde (journal des membres, nouvelles, calendrier, message du jour, membres avec race et métiers) envoyé au site Histoire avec le journal ; `/poly guilde` lit tout de suite. Fin des essais 1.29.x.
 `1.29.1` : essai `/poly guilde` complété : nouvelles de guilde demandées comme l'onglet Nouvelles du jeu (elles restaient vides), et liste des membres de la communauté de guilde (race, deux métiers et leur niveau, cote Mythique+).
 `1.29.0` : commande d'essai `/poly guilde` (alias `guild`) : ce que le jeu donne de la guilde (nouvelles, journal des membres, message du jour, membres, métiers, calendrier), résumé dans la discussion et détail gardé dans le fichier, préparation de la chronique de guilde du site.

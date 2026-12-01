@@ -194,7 +194,15 @@ local function ReadMembers()
 			Try(GetGuildRosterInfo, i)
 		if okInfo and name then
 			local info = guid and club[guid] or {}
-			lines[#lines + 1] = Join(name, info.race, class, level, rankName, rankIndex,
+			-- Race : nom dans la langue du jeu (1.30.1), sinon son numéro.
+			local race = info.race
+			if race then
+				local okRace, raceInfo = Try(C_CreatureInfo and C_CreatureInfo.GetRaceInfo, race)
+				if okRace and type(raceInfo) == "table" and raceInfo.raceName then
+					race = raceInfo.raceName
+				end
+			end
+			lines[#lines + 1] = Join(name, race, class, level, rankName, rankIndex,
 				info.profession1Name, info.profession2Name)
 		end
 	end
