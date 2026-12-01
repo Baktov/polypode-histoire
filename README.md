@@ -188,14 +188,20 @@ lancer le premier combat :
 Les boss tués pendant la visite restent comptés, même si l'addon est mis à jour après le premier boss
 (après un `/reload` dans le donjon).
 
-### Guilde : essai (`/poly guilde`)
+### Chronique de guilde (`/poly guilde`)
 
-Première étape de la future **chronique de guilde** du site Histoire. `/poly guilde` (alias
-`/poly guild`) lit pendant 5 secondes ce que le jeu donne de votre guilde : nouvelles de guilde,
-journal des membres (arrivées, départs, promotions), message du jour, liste des membres (niveau,
-classe, race si connue, dernière connexion), métiers de guilde et calendrier. Un résumé s'affiche
-dans la discussion ; le détail est gardé dans le fichier du journal (écrit à la fermeture du jeu ou
-au `/reload`), sans les notes des membres. Rien n'est envoyé ni noté au journal.
+Le site Histoire peut montrer une **chronique de votre guilde** (arrivées, départs, invitations,
+promotions et rétrogradations, nouvelles de guilde, sorties du calendrier, message du jour,
+changements de niveau ou de métiers des membres), visible des **seuls joueurs qui ont un personnage
+dans la guilde**. Elle est faite des relevés de tous les membres qui l'acceptent, réunis sans doublon.
+
+- `/poly guilde partage` (alias `/poly guild share`) active ou coupe le partage (désactivé par
+  défaut ; un rappel s'affiche une fois par session tant que vous n'avez pas choisi). Le couper efface
+  les relevés du fichier.
+- Partage actif, l'addon relève ce que le jeu montre à tout membre (journal des membres, nouvelles,
+  calendrier, message du jour, liste des membres avec race et métiers, sans les notes), 15 secondes
+  après la connexion puis toutes les 15 minutes. Les relevés partent au site avec le journal.
+- `/poly guilde` : lecture immédiate et résumé dans la discussion.
 
 ### Taille du journal et export
 
@@ -281,6 +287,7 @@ other language).*
 
 ## Version
 
+`1.30.0` : **chronique de guilde** : avec `/poly guilde partage` (désactivé par défaut), relevé de la guilde (journal des membres, nouvelles, calendrier, message du jour, membres avec race et métiers) envoyé au site Histoire avec le journal ; `/poly guilde` lit tout de suite. Fin des essais 1.29.x.
 `1.29.1` : essai `/poly guilde` complété : nouvelles de guilde demandées comme l'onglet Nouvelles du jeu (elles restaient vides), et liste des membres de la communauté de guilde (race, deux métiers et leur niveau, cote Mythique+).
 `1.29.0` : commande d'essai `/poly guilde` (alias `guild`) : ce que le jeu donne de la guilde (nouvelles, journal des membres, message du jour, membres, métiers, calendrier), résumé dans la discussion et détail gardé dans le fichier, préparation de la chronique de guilde du site.
 `1.28.1` : sortie du patch 12.1.7 « Échos du Noyau-monde » (2 décembre 2026 en Europe) ajoutée aux patchs affichés.

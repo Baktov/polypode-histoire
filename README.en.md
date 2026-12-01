@@ -176,14 +176,19 @@ noted. Before the first pull:
 Bosses killed during the visit still count, even if the addon is updated after the first boss (after
 a `/reload` in the dungeon).
 
-### Guild: test (`/poly guilde`)
+### Guild chronicle (`/poly guilde`)
 
-First step of the future **guild chronicle** of the Histoire site. `/poly guilde` (alias
-`/poly guild`) reads for 5 seconds what the game gives about your guild: guild news, member log
-(joins, departures, promotions), message of the day, member list (level, class, race when known, last
-online), guild professions and calendar. A summary shows in the chat; the details are kept in the
-journal file (written when the game closes or on `/reload`), without the members' notes. Nothing is
-sent or added to the journal.
+The Histoire site can show a **chronicle of your guild** (joins, departures, invitations, promotions
+and demotions, guild news, calendar events, message of the day, members' level or profession
+changes), visible **only to players who have a character in the guild**. It is built from the
+readings of every member who agrees, merged without duplicates.
+
+- `/poly guilde partage` (alias `/poly guild share`) turns sharing on or off (off by default; a
+  reminder shows once per session until you choose). Turning it off erases the readings from the file.
+- With sharing on, the addon reads what the game shows to any member (member log, news, calendar,
+  message of the day, member list with race and professions, without notes), 15 seconds after login
+  then every 15 minutes. The readings go to the site with the journal.
+- `/poly guilde`: immediate reading and summary in the chat.
 
 ### Journal size and export
 

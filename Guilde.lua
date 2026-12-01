@@ -1,19 +1,31 @@
--- Polypode Histoire: Guilde — essai de lecture des données de guilde (chronique de guilde, étape 1)
+-- Polypode Histoire: Guilde — relevé de la guilde pour la chronique de guilde du site Histoire
 
 local _, ns = ...
 local P = Polypode -- dépendance obligatoire (## Dependencies: Polypode), chargée avant nous
 local L = ns.L
 
--- Essai (1.29.0 ; 1.29.1 : nouvelles triées, membres de la communauté) avant la chronique de guilde du site : /poly guilde (alias guild) demande au jeu
--- les nouvelles de guilde, le journal des membres, la liste des membres, les métiers de guilde et le
--- calendrier, attend WAIT secondes, puis lit tout : résumé dans la discussion, détail rangé dans
--- PolypodeHistoireData.guildTest[jeu] (lu hors jeu, fichier écrit à la fermeture). Rien n'est
--- envoyé ni noté au journal. Chaque lecture est protégée : une fonction absente ou qui échoue
--- (WoW Forever) est notée comme telle. Échantillons bornés (SAMPLE) : ni notes des membres ni
--- textes longs, seulement leur présence.
+-- CHRONIQUE DE GUILDE (1.30.0 ; essais 1.29.x) : si le joueur l'accepte (/poly guilde partage,
+-- PolypodeHistoireDB.shareGuild, désactivé par défaut), l'addon relève ce que le jeu montre à tout
+-- membre de sa guilde et le range dans PolypodeHistoireData.guildChronicle[clé de guilde], envoyé
+-- au site avec le journal. Le site réunit les relevés de tous les joueurs de la guilde sans doublon
+-- (empreintes, rapprochement à l'heure près) et en tire la chronique ; l'addon ne fait que relever.
+-- Rien n'est échangé entre clients ni noté au journal des personnages.
+--   log      = { "années~mois~jours~heures~type~joueur1~joueur2~grade" } : journal des membres tel
+--              que lu (temps écoulé depuis l'événement, à la lecture `at`), du plus ancien au plus récent ;
+--   news     = { [empreinte] = "AAAA-MM-JJ~type~qui~numéro~quoi" } : nouvelles de guilde, cumulées
+--              (le jeu n'en garde qu'une semaine), oubliées après NEWS_KEEP ;
+--   calendar = { "numéro~AAAA-MM-JJ HH:MM~genre~type~titre" } : sorties et annonces à venir ;
+--   motd, motdAt = message du jour et heure où ce texte a été vu la première fois ;
+--   members  = { "nom-royaume~race~classe~niveau~grade~rang~métier1~métier2" } : liste des membres
+--              (race et métiers par C_Club, sans le niveau des métiers, non fiable).
+-- Lecture : demandes au jeu (Request), puis lecture WAIT secondes plus tard (Collect), 15 s après
+-- l'entrée dans le monde puis toutes les PERIOD secondes. Toute lecture est protégée (Try, pcall) :
+-- une fonction absente (WoW Forever) laisse sa rubrique vide. Valeurs secrètes jamais lues.
 
 local WAIT = 8
-local SAMPLE = 40
+local FIRST_DELAY = 15
+local PERIOD = 15 * 60
+local NEWS_KEEP = 40 * 86400
 local IS_RETAIL = (select(4, GetBuildInfo()) or 0) >= 100000
 
 local function Say(text, r, g, b)
@@ -22,13 +34,13 @@ local function Say(text, r, g, b)
 	end
 end
 
--- Valeur lisible : les valeurs secrètes (Midnight) ne sont jamais lues.
+-- Valeur lisible et sûre pour le fichier : ni valeur secrète, ni ~, |, saut de ligne.
 local function Text(value)
 	if value == nil then
 		return ""
 	end
 	if issecretvalue and issecretvalue(value) then
-		return "<secret>"
+		return ""
 	end
 	return (tostring(value):gsub("[\r\n|~]", " "))
 end
@@ -49,6 +61,32 @@ local function Try(fn, ...)
 	return pcall(fn, ...)
 end
 
+local function IsSharing()
+	return PolypodeHistoireDB and PolypodeHistoireDB.shareGuild == true
+end
+
+-- Guilde du personnage joué : nom, royaume (WoW Forever : nil, le royaume y est celui de la couche),
+-- grade ; nil hors guilde ou nom pas encore connu.
+local function CurrentGuild()
+	if not (IsInGuild and IsInGuild()) then
+		return nil
+	end
+	local ok, name, rankName, _, realm = Try(GetGuildInfo, "player")
+	if not ok or not name or name == "" or (issecretvalue and issecretvalue(name)) then
+		return nil
+	end
+	if IS_RETAIL then
+		realm = realm or GetRealmName()
+	else
+		realm = nil
+	end
+	return name, realm, rankName
+end
+
+local function GuildKey(name, realm)
+	return realm and (name .. "@" .. realm) or name
+end
+
 local function Request()
 	Try(C_GuildInfo and C_GuildInfo.GuildRoster or GuildRoster)
 	Try(QueryGuildEventLog)
@@ -56,242 +94,252 @@ local function Request()
 	-- Comme l'onglet Nouvelles de Blizzard (GuildNews.lua) : la liste n'est remplie qu'après le tri.
 	Try(QueryGuildNews)
 	Try(GuildNewsSort, 0)
-	Try(QueryGuildRecipes)
 	Try(C_Calendar and C_Calendar.OpenCalendar)
 end
 
--- Membres vus comme une communauté (1.29.1) : race (numéro, sans cache), deux métiers et leur niveau,
--- cote Mythique+ ; c'est la source de la liste des membres de Blizzard.
-local function ReadClub(section)
+local function ReadEventLog()
+	local lines = {}
+	local ok, count = Try(GetNumGuildEvents)
+	if not (ok and type(count) == "number") then
+		return lines
+	end
+	for i = 1, count do
+		-- type, joueur 1, joueur 2, grade, puis années, mois, jours, heures écoulés depuis.
+		local okInfo, kind, p1, p2, rank, y, m, d, h = Try(GetGuildEventInfo, i)
+		if okInfo and kind then
+			lines[#lines + 1] = Join(y, m, d, h, kind, p1, p2, rank)
+		end
+	end
+	return lines
+end
+
+-- Nom d'une nouvelle : texte entre crochets d'un lien d'objet, sinon le texte.
+local function NewsWhat(text)
+	if type(text) ~= "string" or (issecretvalue and issecretvalue(text)) then
+		return ""
+	end
+	return text:match("%[(.-)%]") or text
+end
+
+local function ReadNews(news, now)
+	local ok, count = Try(GetNumGuildNews)
+	if ok and type(count) == "number" then
+		for i = 1, count do
+			local okInfo, info = Try(C_GuildInfo and C_GuildInfo.GetGuildNewsInfo, i)
+			if okInfo and type(info) == "table" and not info.isHeader and info.year then
+				-- Année comptée depuis 2000, jour et mois depuis 0 (GuildUtil.lua de Blizzard).
+				local day = string.format("%04d-%02d-%02d", info.year + 2000, (info.month or 0) + 1, (info.day or 0) + 1)
+				local key = Join(day, info.newsType, info.whoText, info.newsDataID)
+				news[key] = Join(day, info.newsType, info.whoText, info.newsDataID, NewsWhat(info.whatText))
+			end
+		end
+	end
+	-- Nouvelles trop anciennes oubliées (date du texte).
+	local oldest = date("%Y-%m-%d", now - NEWS_KEEP)
+	for key, line in pairs(news) do
+		if type(line) ~= "string" or line:sub(1, 10) < oldest then
+			news[key] = nil
+		end
+	end
+end
+
+local function ReadCalendar()
+	local lines = {}
+	local calendar = C_Calendar
+	local ok, count = Try(calendar and calendar.GetNumGuildEvents)
+	if not (ok and type(count) == "number") then
+		return lines
+	end
+	for i = 1, count do
+		local okInfo, info = Try(calendar.GetGuildEventInfo, i)
+		if okInfo and type(info) == "table" and info.eventID then
+			lines[#lines + 1] = Join(info.eventID, string.format("%04d-%02d-%02d %02d:%02d", info.year or 0,
+				info.month or 0, info.monthDay or 0, info.hour or 0, info.minute or 0), info.eventType,
+				info.calendarType, info.title)
+		end
+	end
+	return lines
+end
+
+-- Race et métiers des membres, par leur identifiant (liste de la communauté de guilde).
+local function ClubInfoByGuid()
+	local byGuid = {}
 	local club = C_Club
 	local okId, clubId = Try(club and club.GetGuildClubId)
 	if not (okId and clubId) then
-		section.count = "absent"
-		return
+		return byGuid
 	end
 	local okList, members = Try(club.GetClubMembers, clubId)
 	if not (okList and type(members) == "table") then
-		section.count = "erreur : " .. Text(members)
-		return
+		return byGuid
 	end
-	section.count = #members
-	local races, professions, scores = 0, 0, 0
-	for i, memberId in ipairs(members) do
+	for _, memberId in ipairs(members) do
 		local okInfo, info = Try(club.GetMemberInfo, clubId, memberId)
-		if okInfo and type(info) == "table" then
-			if info.race then
-				races = races + 1
-			end
-			if info.profession1ID or info.profession2ID then
-				professions = professions + 1
-			end
-			if info.overallDungeonScore and info.overallDungeonScore > 0 then
-				scores = scores + 1
-			end
-			if #section.lines < SAMPLE then
-				section.lines[#section.lines + 1] = Join(info.name, info.race, info.classID, info.level,
-					info.guildRank, info.profession1Name, info.profession1Rank, info.profession2Name,
-					info.profession2Rank, info.overallDungeonScore, info.achievementPoints)
-			end
+		if okInfo and type(info) == "table" and info.guid and not (issecretvalue and issecretvalue(info.guid)) then
+			byGuid[info.guid] = info
 		end
 	end
-	section.races, section.professions, section.scores = races, professions, scores
+	return byGuid
 end
 
-local function ReadNews(section)
-	local ok, count = Try(GetNumGuildNews)
-	section.count = ok and count or ("erreur : " .. Text(count))
-	if not (ok and type(count) == "number") then
-		return
-	end
-	for i = 1, math.min(count, SAMPLE) do
-		local okInfo, info = Try(C_GuildInfo and C_GuildInfo.GetGuildNewsInfo, i)
-		if okInfo and type(info) == "table" then
-			section.lines[#section.lines + 1] = Join(info.newsType, info.whoText, info.whatText, info.newsDataID,
-				-- Jour et mois comptés depuis 0 (GuildUtil.lua de Blizzard : day + 1, month + 1) ; année brute.
-				info.data and info.data[1], string.format("%s/%02d/%02d", Text(info.year),
-				(info.month or 0) + 1, (info.day or 0) + 1), info.guildMembersPresent,
-				info.isSticky and "sticky" or "", info.isHeader and "header" or "")
-		else
-			section.lines[#section.lines + 1] = "erreur : " .. Text(info)
-		end
-	end
-end
-
-local function ReadEventLog(section)
-	local ok, count = Try(GetNumGuildEvents)
-	section.count = ok and count or ("erreur : " .. Text(count))
-	if not (ok and type(count) == "number") then
-		return
-	end
-	for i = 1, math.min(count, SAMPLE) do
-		-- type, joueur 1, joueur 2, grade, puis années, mois, jours, heures écoulés depuis.
-		local okInfo, kind, p1, p2, rank, y, m, d, h = Try(GetGuildEventInfo, i)
-		section.lines[#section.lines + 1] = okInfo and Join(kind, p1, p2, rank, y, m, d, h)
-			or ("erreur : " .. Text(kind))
-	end
-end
-
-local function ReadRoster(section)
-	local ok, total, online = Try(GetNumGuildMembers)
-	section.count = ok and total or ("erreur : " .. Text(total))
-	section.online = ok and online or nil
+local function ReadMembers()
+	local lines = {}
+	local ok, total = Try(GetNumGuildMembers)
 	if not (ok and type(total) == "number") then
-		return
+		return lines
 	end
-	local races, notes, officerNotes = 0, 0, 0
+	local club = ClubInfoByGuid()
 	for i = 1, total do
-		local okInfo, name, rankName, rankIndex, level, classLabel, zone, note, officerNote, isOnline, _, class,
-			points, _, _, _, _, guid = Try(GetGuildRosterInfo, i)
-		if okInfo then
-			local race
-			if guid and not (issecretvalue and issecretvalue(guid)) then
-				local okRace, _, _, raceLabel = Try(GetPlayerInfoByGUID, guid)
-				race = okRace and raceLabel or nil
-			end
-			if race and race ~= "" then
-				races = races + 1
-			end
-			if note and note ~= "" then
-				notes = notes + 1
-			end
-			if officerNote and officerNote ~= "" then
-				officerNotes = officerNotes + 1
-			end
-			if i <= SAMPLE then
-				local okLast, years, months, days, hours = Try(GetGuildRosterLastOnline, i)
-				section.lines[#section.lines + 1] = Join(name, rankName, rankIndex, level, class or classLabel,
-					race or "?", zone, isOnline and "en ligne" or "", points,
-					okLast and string.format("%s/%s/%s/%s", Text(years), Text(months), Text(days), Text(hours)) or "")
-			end
-		elseif i <= SAMPLE then
-			section.lines[#section.lines + 1] = "erreur : " .. Text(name)
+		local okInfo, name, rankName, rankIndex, level, _, _, _, _, _, _, class, _, _, _, _, _, guid =
+			Try(GetGuildRosterInfo, i)
+		if okInfo and name then
+			local info = guid and club[guid] or {}
+			lines[#lines + 1] = Join(name, info.race, class, level, rankName, rankIndex,
+				info.profession1Name, info.profession2Name)
 		end
 	end
-	section.races, section.notes, section.officerNotes = races, notes, officerNotes
+	return lines
 end
 
-local function ReadCrafts(section)
-	local ok, count = Try(GetNumGuildTradeSkill)
-	section.count = ok and count or ("erreur : " .. Text(count))
-	if not (ok and type(count) == "number") then
+-- Lit tout et le range dans le relevé de la guilde ; verbose : résumé dans la discussion.
+local function Collect(verbose)
+	local name, realm, rankName = CurrentGuild()
+	if not name or not PolypodeHistoireData then
 		return
 	end
-	local headers = 0
-	for i = 1, count do
-		local okInfo, skillID, _, _, headerName, numOnline, _, numPlayers, playerName, _, class, _, _, skill =
-			Try(GetGuildTradeSkillInfo, i)
-		if okInfo and headerName then
-			headers = headers + 1
-			section.lines[#section.lines + 1] = Join("métier", skillID, headerName, numPlayers, numOnline)
-		elseif okInfo and #section.lines < SAMPLE then
-			section.lines[#section.lines + 1] = Join("artisan", skillID, playerName, class, skill)
-		end
+	local now = GetServerTime()
+	local all = PolypodeHistoireData.guildChronicle or {}
+	PolypodeHistoireData.guildChronicle = all
+	local key = GuildKey(name, realm)
+	local entry = all[key] or {}
+	all[key] = entry
+	entry.name, entry.realm, entry.game = name, realm, IS_RETAIL and "retail" or "forever"
+	entry.at, entry.by, entry.rank = now, ns.CharKey and ns.CharKey() or nil, Text(rankName)
+	-- Une rubrique vide à la lecture (données pas encore arrivées) ne remplace pas la précédente.
+	local log = ReadEventLog()
+	if #log > 0 or not entry.log then
+		entry.log = log
 	end
-	section.headers = headers
-end
-
-local function ReadCalendar(section)
-	local calendar = C_Calendar
-	local ok, count = Try(calendar and calendar.GetNumGuildEvents)
-	section.count = ok and count or ("erreur : " .. Text(count))
-	if not (ok and type(count) == "number") then
-		return
+	entry.news = entry.news or {}
+	ReadNews(entry.news, now)
+	entry.calendar = ReadCalendar()
+	local members = ReadMembers()
+	if #members > 0 or not entry.members then
+		entry.members = members
 	end
-	for i = 1, math.min(count, SAMPLE) do
-		local okInfo, info = Try(calendar.GetGuildEventInfo, i)
-		if okInfo and type(info) == "table" then
-			section.lines[#section.lines + 1] = Join(info.eventID, info.title, info.eventType, info.calendarType,
-				string.format("%04d-%02d-%02d %02d:%02d", info.year or 0, info.month or 0, info.monthDay or 0,
-				info.hour or 0, info.minute or 0))
-		else
-			section.lines[#section.lines + 1] = "erreur : " .. Text(info)
-		end
-	end
-end
-
--- Texte affiché d'un état « oui » / « vide » (rapport en français, lu hors jeu).
-local function Shown(state)
-	if state == "oui" then
-		return L["oui"]
-	elseif state == "vide" then
-		return L["vide"]
-	end
-	return state
-end
-
--- Lit tout, range le rapport et l'affiche.
-local function Collect()
-	local okGuild, guild, rankName, rankIndex, guildRealm = Try(GetGuildInfo, "player")
-	local report = {
-		at = GetServerTime(),
-		game = IS_RETAIL and "retail" or "forever",
-		build = Join(GetBuildInfo()),
-		guild = okGuild and Join(guild, guildRealm or GetRealmName()) or "",
-		rank = okGuild and Join(rankName, rankIndex) or "",
-		news = { lines = {} },
-		log = { lines = {} },
-		roster = { lines = {} },
-		crafts = { lines = {} },
-		calendar = { lines = {} },
-		club = { lines = {} },
-	}
 	local okMotd, motd = Try(GetGuildRosterMOTD)
-	report.motd = okMotd and (motd and motd ~= "" and "oui" or "vide") or ("erreur : " .. Text(motd))
-	local okInfo, info = Try(GetGuildInfoText)
-	report.info = okInfo and (info and info ~= "" and "oui" or "vide") or ("erreur : " .. Text(info))
-	for name, read in pairs({ news = ReadNews, log = ReadEventLog, roster = ReadRoster, crafts = ReadCrafts,
-		calendar = ReadCalendar, club = ReadClub }) do
-		local okRead, err = pcall(read, report[name])
-		if not okRead then
-			report[name].count = "erreur : " .. Text(err)
+	if okMotd and type(motd) == "string" then
+		motd = Text(motd)
+		if motd ~= entry.motd then
+			entry.motd, entry.motdAt = motd, now
 		end
 	end
-	if PolypodeHistoireData then
-		PolypodeHistoireData.guildTest = PolypodeHistoireData.guildTest or {}
-		PolypodeHistoireData.guildTest[report.game] = report
+	if verbose then
+		local newsCount = 0
+		for _ in pairs(entry.news) do
+			newsCount = newsCount + 1
+		end
+		Say(L["guilde %s : %d membres, %d lignes du journal des membres, %d nouvelles, %d au calendrier."]:format(
+			name, #entry.members, #entry.log, newsCount, #entry.calendar), 0.4, 1, 0.4)
 	end
-
-	Say(L["essai guilde (%s) : %s, grade %s"]:format(IS_RETAIL and "Retail" or "Forever", Text(guild),
-		Text(rankName)), 0.4, 1, 0.4)
-	Say(L["nouvelles : %s ; journal des membres : %s ; message du jour : %s ; infos : %s"]:format(
-		Text(report.news.count), Text(report.log.count), Shown(report.motd), Shown(report.info)))
-	Say(L["membres : %s (%s en ligne, race connue : %s) ; métiers : %s ; calendrier : %s"]:format(
-		Text(report.roster.count), Text(report.roster.online), Text(report.roster.races),
-		Text(report.crafts.headers or report.crafts.count), Text(report.calendar.count)))
-	Say(L["communauté : %s membres, race : %s, métiers : %s, cote Mythique+ : %s"]:format(Text(report.club.count),
-		Text(report.club.races), Text(report.club.professions), Text(report.club.scores)))
-	for _, line in ipairs({ report.news.lines[1], report.log.lines[#report.log.lines], report.club.lines[1] }) do
-		Say("  " .. line, 0.8, 0.8, 0.8)
-	end
-	Say(L["détail gardé pour le site : fermez le jeu (ou /reload) pour l'écrire."], 1, 0.82, 0)
 end
 
-local running = false
-function ns.GuildTest()
-	if running then
+local reading = false
+local function Read(verbose)
+	if reading or not IsSharing() or not CurrentGuild() then
 		return
 	end
-	if not (IsInGuild and IsInGuild()) then
-		Say(L["pas dans une guilde."])
-		return
-	end
-	running = true
+	reading = true
 	Request()
-	Say(L["lecture des données de guilde (%d s)..."]:format(WAIT))
 	C_Timer.After(WAIT, function()
-		running = false
-		local ok, err = pcall(Collect)
+		reading = false
+		local ok, err = pcall(Collect, verbose)
 		if not ok then
-			Say("erreur : " .. Text(err), 1, 0.3, 0.3)
+			P.Debug("Histoire Guilde : " .. tostring(err))
 		end
 	end)
 end
 
+-- Rappel, une fois par session, au joueur en guilde qui n'a pas encore choisi.
+local hinted = false
+local function Hint()
+	if hinted or not PolypodeHistoireDB or PolypodeHistoireDB.shareGuild ~= nil or not CurrentGuild() then
+		return
+	end
+	hinted = true
+	Say(L["chronique de guilde du site Histoire : tapez /poly guilde partage pour partager les événements "
+		.. "de votre guilde (arrivées, départs, grades, nouvelles, calendrier), visibles des seuls membres."], 1, 0.82, 0)
+end
+
+local function SetSharing(on)
+	PolypodeHistoireDB = PolypodeHistoireDB or {}
+	PolypodeHistoireDB.shareGuild = on
+	if on then
+		Say(L["partage des événements de guilde activé."], 0.4, 1, 0.4)
+		Read(true)
+	else
+		-- Plus rien n'est envoyé : relevés effacés du fichier.
+		if PolypodeHistoireData then
+			PolypodeHistoireData.guildChronicle = nil
+		end
+		Say(L["partage des événements de guilde désactivé ; relevés effacés."], 1, 0.82, 0)
+	end
+end
+
+function ns.GuildCommand(args)
+	local word = args and args[1] and args[1]:lower() or ""
+	if word == "partage" or word == "share" then
+		local value = args[2] and args[2]:lower()
+		if value == "non" or value == "off" or value == "no" then
+			SetSharing(false)
+		elseif value == "oui" or value == "on" or value == "yes" then
+			SetSharing(true)
+		else
+			SetSharing(not IsSharing())
+		end
+		return
+	end
+	if not CurrentGuild() then
+		Say(L["pas dans une guilde."])
+		return
+	end
+	if not IsSharing() then
+		Say(L["partage des événements de guilde désactivé : /poly guilde partage pour l'activer."])
+		return
+	end
+	Say(L["lecture des données de guilde (%d s)..."]:format(WAIT))
+	Read(true)
+end
+
+local events = CreateFrame("Frame")
+events:RegisterEvent("PLAYER_ENTERING_WORLD")
+events:RegisterEvent("PLAYER_LOGOUT")
+events:SetScript("OnEvent", function(_, event, isLogin, isReload)
+	if event == "PLAYER_LOGOUT" then
+		-- Dernière lecture sans nouvelle demande (données déjà reçues).
+		if IsSharing() then
+			pcall(Collect, false)
+		end
+	elseif isLogin or isReload then
+		if PolypodeHistoireData then
+			PolypodeHistoireData.guildTest = nil -- rapport des essais 1.29.x, plus utilisé
+		end
+		C_Timer.After(FIRST_DELAY, function()
+			Hint()
+			Read(false)
+		end)
+		if not events.ticker then
+			events.ticker = C_Timer.NewTicker(PERIOD, function()
+				Read(false)
+			end)
+		end
+	end
+end)
+
 if P.RegisterSlashCommand then
 	ns.OnLanguageApplied(function()
-		P.RegisterSlashCommand("guilde", ns.GuildTest,
-			L["essai : ce que le jeu donne de la guilde (nouvelles, membres, métiers, calendrier)"])
-		P.RegisterSlashCommand("guild", ns.GuildTest) -- alias anglais, sans aide
+		P.RegisterSlashCommand("guilde", ns.GuildCommand,
+			L["chronique de guilde : état et lecture ; « partage » active ou coupe le partage"])
+		P.RegisterSlashCommand("guild", ns.GuildCommand) -- alias anglais, sans aide
 	end)
 end
