@@ -1382,15 +1382,16 @@ end
 
 -- Ami ou communauté Battle.net (1.32.0) : propre au compte Battle.net, pas au personnage ; chaque
 -- personnage le voit à sa connexion. Un seul événement : pas noté s'il l'est déjà (même genre, même
--- nom, même sens, Battle.net) depuis moins de ACCOUNT_EVENT_WINDOW, par n'importe quel personnage.
-local ACCOUNT_EVENT_WINDOW = 86400
+-- nom, même sens, Battle.net) depuis moins de ACCOUNT_EVENT_WINDOW (30 jours, 1.32.1 : un autre
+-- personnage peut ne le voir que des jours plus tard), par n'importe quel personnage.
+local ACCOUNT_EVENT_WINDOW = 30 * 86400
 local function AlreadyNoted(kind, name, sign)
 	local now = GetServerTime()
-	local suffix = "~" .. kind .. "~" .. Clean(name) .. "~" .. sign .. "~b"
-	for _, day in ipairs({ DayOf(now), DayOf(now - ACCOUNT_EVENT_WINDOW) }) do
-		for _, event in ipairs(store.days[day] or {}) do
+	local suffix = ("~" .. kind .. "~" .. Clean(name) .. "~" .. sign .. "~b"):lower()
+	for back = 0, ACCOUNT_EVENT_WINDOW / 86400 do
+		for _, event in ipairs(store.days[DayOf(now - back * 86400)] or {}) do
 			local time = tonumber(event:match("^(%d+)~"))
-			if time and now - time < ACCOUNT_EVENT_WINDOW and event:sub(-#suffix) == suffix then
+			if time and now - time < ACCOUNT_EVENT_WINDOW and event:sub(-#suffix):lower() == suffix then
 				return true
 			end
 		end

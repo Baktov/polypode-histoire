@@ -288,6 +288,7 @@ other language).*
 
 ## Version
 
+`1.32.1` : amis et communautés Battle.net : un seul événement pour le compte même quand un autre personnage ne voit l'ajout que des jours plus tard (30 jours).
 `1.32.0` : amis et communautés Battle.net : un seul événement pour le compte, même quand plusieurs de ses personnages voient l'ajout (avant : un par personnage).
 `1.31.1` : chronique de guilde : plus de message à la connexion pour annoncer le partage.
 `1.31.0` : chronique de guilde : partage **actif par défaut** ; case « Partager les événements de ma guilde » pour le couper (Options, AddOns, Polypode, Histoire, et petite fenêtre au clic droit sur le bouton Histoire).
