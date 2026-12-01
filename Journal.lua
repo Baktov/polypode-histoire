@@ -1380,6 +1380,30 @@ local function Usable(new, old)
 	return new and not (next(new) == nil and old and next(old) ~= nil)
 end
 
+-- Ami ou communauté Battle.net (1.32.0) : propre au compte Battle.net, pas au personnage ; chaque
+-- personnage le voit à sa connexion. Un seul événement : pas noté s'il l'est déjà (même genre, même
+-- nom, même sens, Battle.net) depuis moins de ACCOUNT_EVENT_WINDOW, par n'importe quel personnage.
+local ACCOUNT_EVENT_WINDOW = 86400
+local function AlreadyNoted(kind, name, sign)
+	local now = GetServerTime()
+	local suffix = "~" .. kind .. "~" .. Clean(name) .. "~" .. sign .. "~b"
+	for _, day in ipairs({ DayOf(now), DayOf(now - ACCOUNT_EVENT_WINDOW) }) do
+		for _, event in ipairs(store.days[day] or {}) do
+			local time = tonumber(event:match("^(%d+)~"))
+			if time and now - time < ACCOUNT_EVENT_WINDOW and event:sub(-#suffix) == suffix then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+local function RecordAccount(kind, name, sign)
+	if not AlreadyNoted(kind, name, sign) then
+		Record(kind, name, sign, "b")
+	end
+end
+
 local function CheckSocial()
 	socialPending = nil
 	if not socialReady or not store then
@@ -1399,7 +1423,7 @@ local function CheckSocial()
 	if Usable(bnet, char.bnet) then
 		if char.bnet then
 			DiffSets(char.bnet, bnet, function(name, sign)
-				Record("friend", name, sign, "b")
+				RecordAccount("friend", name, sign)
 			end)
 		end
 		char.bnet = bnet
@@ -1425,12 +1449,20 @@ local function CheckSocial()
 		if char.clubs then
 			for id, club in pairs(clubs) do
 				if not char.clubs[id] then
-					Record("club", club.name, "+", club.b and "b" or "c")
+					if club.b then
+						RecordAccount("club", club.name, "+")
+					else
+						Record("club", club.name, "+", "c")
+					end
 				end
 			end
 			for id, club in pairs(char.clubs) do
 				if not clubs[id] then
-					Record("club", club.name, "-", club.b and "b" or "c")
+					if club.b then
+						RecordAccount("club", club.name, "-")
+					else
+						Record("club", club.name, "-", "c")
+					end
 				end
 			end
 		end
