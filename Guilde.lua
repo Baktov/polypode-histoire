@@ -271,17 +271,6 @@ local function Read(verbose)
 	end)
 end
 
--- Avertissement, une seule fois par compte, au joueur en guilde : partage actif et moyen de le couper.
-local function Hint()
-	if not PolypodeHistoireDB or PolypodeHistoireDB.shareGuildNotified or not IsSharing() or not CurrentGuild() then
-		return
-	end
-	PolypodeHistoireDB.shareGuildNotified = true
-	Say(L["chronique de guilde du site Histoire : les événements de votre guilde (arrivées, départs, grades, "
-		.. "nouvelles, calendrier) sont partagés, visibles des seuls membres. Pour ne pas les partager : "
-		.. "Options, AddOns, Polypode, Histoire, ou /poly guilde partage."], 1, 0.82, 0)
-end
-
 local function SetSharing(on)
 	PolypodeHistoireDB = PolypodeHistoireDB or {}
 	if IsSharing() == on then
@@ -338,8 +327,10 @@ events:SetScript("OnEvent", function(_, event, isLogin, isReload)
 		if PolypodeHistoireData then
 			PolypodeHistoireData.guildTest = nil -- rapport des essais 1.29.x, plus utilisé
 		end
+		if PolypodeHistoireDB then
+			PolypodeHistoireDB.shareGuildNotified = nil -- avertissement de la 1.31.0, retiré en 1.31.1
+		end
 		C_Timer.After(FIRST_DELAY, function()
-			Hint()
 			Read(false)
 		end)
 		if not events.ticker then

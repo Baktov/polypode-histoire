@@ -195,7 +195,7 @@ promotions et rétrogradations, nouvelles de guilde, sorties du calendrier, mess
 changements de niveau ou de métiers des membres), visible des **seuls joueurs qui ont un personnage
 dans la guilde**. Elle est faite des relevés de tous les membres qui partagent, réunis sans doublon.
 
-- Le partage est **actif par défaut** (un message le rappelle une fois). Pour ne pas partager :
+- Le partage est **actif par défaut**, sans message. Pour ne pas partager :
   décocher **« Partager les événements de ma guilde »** dans Options, AddOns, Polypode, Histoire
   (aussi au **clic droit sur le bouton Histoire**), ou `/poly guilde partage` (alias
   `/poly guild share`), qui bascule. Décocher efface les relevés du fichier.
@@ -288,6 +288,7 @@ other language).*
 
 ## Version
 
+`1.31.1` : chronique de guilde : plus de message à la connexion pour annoncer le partage.
 `1.31.0` : chronique de guilde : partage **actif par défaut** ; case « Partager les événements de ma guilde » pour le couper (Options, AddOns, Polypode, Histoire, et petite fenêtre au clic droit sur le bouton Histoire).
 `1.30.1` : chronique de guilde : race des membres envoyée par son nom dans la langue du jeu (plus son numéro).
 `1.30.0` : **chronique de guilde** : avec `/poly guilde partage` (désactivé par défaut), relevé de la guilde (journal des membres, nouvelles, calendrier, message du jour, membres avec race et métiers) envoyé au site Histoire avec le journal ; `/poly guilde` lit tout de suite. Fin des essais 1.29.x.

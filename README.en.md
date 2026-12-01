@@ -183,7 +183,7 @@ and demotions, guild news, calendar events, message of the day, members' level o
 changes), visible **only to players who have a character in the guild**. It is built from the
 readings of every member who shares, merged without duplicates.
 
-- Sharing is **on by default** (a message reminds it once). To stop sharing: uncheck **"Share my
+- Sharing is **on by default**, without any message. To stop sharing: uncheck **"Share my
   guild's events"** in Options, AddOns, Polypode, History (also with a **right-click on the History
   button**), or `/poly guilde partage` (alias `/poly guild share`), which toggles it. Unchecking erases
   the readings from the file.
