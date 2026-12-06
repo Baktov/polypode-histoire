@@ -180,7 +180,7 @@ a `/reload` in the dungeon).
 
 The Histoire site can show a **chronicle of your guild** (joins, departures, invitations, promotions
 and demotions, guild news, calendar events, message of the day, members' level or profession
-changes), visible **only to players who have a character in the guild**. It is built from the
+changes, **dungeon and raid runs**), visible **only to players who have a character in the guild**. It is built from the
 readings of every member who shares, merged without duplicates.
 
 - Sharing is **on by default**, without any message. To stop sharing: uncheck **"Share my
@@ -190,6 +190,11 @@ readings of every member who shares, merged without duplicates.
 - With sharing on, the addon reads what the game shows to any member (member log, news, calendar,
   message of the day, member list with race and professions, without notes), 15 seconds after login
   then every 15 minutes. The readings go to the site with the journal.
+- **Guild runs** (1.34.0): when a character does a dungeon or a raid with at least one other member
+  of its guild, the addon notes the instance, the difficulty, the start time and the last boss time,
+  the bosses killed, the end (dungeon or raid completed, M+ key) or a partial run, the group size and
+  the guild members present. Nothing is noted without a boss kill. One player of the group with the
+  addon is enough; several readings of the same run are merged by the site.
 - `/poly guilde`: immediate reading and summary in the chat.
 
 ### Journal size and export

@@ -808,6 +808,60 @@ local function Elapsed()
 	return from and (now - from) or ""
 end
 
+-- SORTIES DE GUILDE (1.34.0, Guilde.lua) : membres de la guilde présents pendant la visite, réunis
+-- dans visit.kills.guild (gardé au /reload et à la reconnexion avec les boss tués) ; ligne de la
+-- sortie réécrite à chaque boss tué et à la fin (fin = donjon terminé, clé M+, ou tous les boss
+-- du raid connus du Journal des donjons).
+local function CollectGuildRun()
+	local record = visit and visit.kind ~= "delve" and visit.kills
+	if record and ns.GuildRunCollect then
+		record.guild = record.guild or {}
+		pcall(ns.GuildRunCollect, record.guild)
+	end
+end
+
+local function NoteGuildRun(mplus)
+	local v = visit
+	local record = v and v.kind ~= "delve" and v.kills
+	if not (record and ns.NoteGuildRun) then
+		return
+	end
+	record.guild = record.guild or {}
+	record.guildStart = record.guildStart or v.start or GetServerTime()
+	if mplus then
+		record.mplus = true
+	end
+	local done = record.mplus or false
+	for key in pairs(record.done or {}) do
+		if key ~= "partial" then
+			done = true
+		end
+	end
+	local killed, total = record.killed, record.total
+	if v.kind == "raid" then
+		killed = 0
+		for _ in pairs(record.kills) do
+			killed = killed + 1
+		end
+		if not record.total then
+			local bosses = JournalBosses()
+			record.total = bosses and #bosses or nil
+		end
+		total = record.total
+		done = total and killed >= total or false
+	elseif mplus and (killed or 0) == 0 then
+		killed = 1 -- clé terminée : les boss n'y sont pas comptés (OnEncounterEnd hors clé seulement)
+	end
+	local ok, err = pcall(ns.NoteGuildRun, {
+		key = record.guildStart .. "~" .. (v.id:match("^(.-)%-") or v.id),
+		start = record.guildStart, last = GetServerTime(), name = v.name, difficulty = v.difficulty, kind = v.kind,
+		done = done, killed = killed, total = total, members = record.guild,
+	})
+	if not ok then
+		P.Debug("Histoire sortie de guilde : " .. tostring(err))
+	end
+end
+
 local function OnEncounterEnd(encounterID, encounterName, difficultyID, _, success)
 	if Secret(success) or success ~= 1 or Secret(encounterID) then
 		return
@@ -818,6 +872,13 @@ local function OnEncounterEnd(encounterID, encounterName, difficultyID, _, succe
 	end
 	if instanceType == "raid" then
 		Record("boss", encounterName, difficultyID, instanceName, Elapsed())
+		if visit and visit.kills then
+			if visit.difficulty == 0 and not Secret(difficultyID) then
+				visit.difficulty = difficultyID
+			end
+			visit.kills.kills[encounterID] = true
+			NoteGuildRun()
+		end
 	elseif instanceType == "party" then
 		local isChallenge = C_ChallengeMode and C_ChallengeMode.IsChallengeModeActive
 			and C_ChallengeMode.IsChallengeModeActive()
@@ -840,6 +901,9 @@ local function OnEncounterEnd(encounterID, encounterName, difficultyID, _, succe
 		if key and not record.done[key] then
 			record.done[key] = true
 			Record("dng", instanceName, difficultyID, Elapsed())
+		end
+		if visit and visit.kills == record then
+			NoteGuildRun()
 		end
 	end
 end
@@ -931,6 +995,7 @@ local function OnChallengeCompleted()
 	local timer = info.time and not Secret(info.time) and info.time > 0 and math.floor(info.time / 1000 + 0.5)
 	Record("mplus", name or info.mapChallengeModeID, info.level, info.onTime and 1 or 0,
 		info.keystoneUpgradeLevels or 0, timer or elapsed)
+	NoteGuildRun(true)
 end
 
 -- Connexion : pas notée si le personnage s'est déconnecté il y a moins de SHORT_DELAY (sa
@@ -1537,6 +1602,7 @@ events:SetScript("OnEvent", function(_, event, ...)
 		C_Timer.After(ILVL_DELAY, CheckItemLevel)
 		UpdateDelveState()
 		UpdateVisit(isReload)
+		C_Timer.After(5, CollectGuildRun)
 	elseif event == "PLAYER_LOGOUT" then
 		if not reloading and not loggedOut then
 			OnLogout()
@@ -1565,6 +1631,7 @@ events:SetScript("OnEvent", function(_, event, ...)
 			groupPending = true
 			C_Timer.After(GROUP_MERGE_DELAY, function()
 				CheckTeams(false)
+				CollectGuildRun()
 			end)
 		end
 	elseif event == "ENCOUNTER_END" then

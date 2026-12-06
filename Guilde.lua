@@ -353,6 +353,98 @@ function ns.GuildCommand(args)
 	Read(true)
 end
 
+-- SORTIES DE GUILDE (1.34.0) : donjon ou raid fait avec au moins RUN_MIN_MEMBERS membres de la
+-- guilde (le joueur compris). Journal.lua suit la visite de l'instance (boss tués, fin) et appelle
+-- ns.GuildRunCollect (membres présents, réunis pendant la visite : arrivée, changement du groupe,
+-- chaque boss) et ns.NoteGuildRun (à chaque boss tué et à la fin). Une ligne par visite, réécrite à
+-- chaque fois, dans le relevé de la guilde :
+--   runs = { [début~instance] = "début~dernier boss~instance~difficulté~genre~état~boss tués~boss~
+--            joueurs du groupe~membre1,membre2,..." } ; état « fin » (donjon ou raid terminé, clé M+)
+--            ou « partiel » ; membres au nom de la liste des membres ; oubliées après RUN_KEEP.
+-- Rien n'est noté sans boss tué ni sans le partage de guilde.
+local RUN_MIN_MEMBERS = 2
+local RUN_KEEP = 40 * 86400
+
+local function Secret(value)
+	return issecretvalue and issecretvalue(value)
+end
+
+-- Membres de la guilde présents dans le groupe ajoutés à set ({ [nom de la liste des membres] = true }).
+function ns.GuildRunCollect(set)
+	if not (IsSharing() and CurrentGuild() and IsInGroup and IsInGroup()) then
+		return
+	end
+	local byGuid = {}
+	local ok, total = Try(GetNumGuildMembers)
+	if ok and type(total) == "number" then
+		for i = 1, total do
+			local okInfo, name, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, guid = Try(GetGuildRosterInfo, i)
+			if okInfo and name and guid and not Secret(name) and not Secret(guid) then
+				byGuid[guid] = name
+			end
+		end
+	end
+	local units = { "player" }
+	local prefix = IsInRaid() and "raid" or "party"
+	for i = 1, GetNumGroupMembers() do
+		units[#units + 1] = prefix .. i
+	end
+	for _, unit in ipairs(units) do
+		local okGuid, guid = Try(UnitGUID, unit)
+		if okGuid and guid and not Secret(guid) then
+			local name = byGuid[guid]
+			if not name then
+				-- Liste des membres pas encore reçue : nom du personnage s'il est de la guilde.
+				local okIn, inGuild = Try(UnitIsInMyGuild, unit)
+				if okIn and inGuild and not Secret(inGuild) then
+					local okName, unitName = Try(GetUnitName, unit, true)
+					name = okName and unitName and not Secret(unitName) and unitName or nil
+				end
+			end
+			if name then
+				set[name] = true
+			end
+		end
+	end
+end
+
+-- Ligne de la sortie run = { key, start, last, name, difficulty, kind, done, killed, total, members }
+-- (members : set gardé par Journal.lua avec la visite), si assez de membres et au moins un boss.
+function ns.NoteGuildRun(run)
+	if not (IsSharing() and PolypodeHistoireData) or (run.killed or 0) == 0 then
+		return
+	end
+	local name, realm = CurrentGuild()
+	if not name then
+		return
+	end
+	ns.GuildRunCollect(run.members)
+	local list = {}
+	for member in pairs(run.members) do
+		list[#list + 1] = Text(member):gsub(",", " ")
+	end
+	if #list < RUN_MIN_MEMBERS then
+		return
+	end
+	table.sort(list)
+	run.size = math.max(run.size or 0, GetNumGroupMembers())
+	local all = PolypodeHistoireData.guildChronicle or {}
+	PolypodeHistoireData.guildChronicle = all
+	local key = GuildKey(name, realm)
+	-- Relevé pas encore lu (Collect) : créé sans heure de lecture, complété par Collect.
+	local entry = all[key] or { name = name, realm = realm, game = IS_RETAIL and "retail" or "forever" }
+	all[key] = entry
+	entry.runs = entry.runs or {}
+	entry.runs[run.key] = Join(run.start, run.last, run.name, run.difficulty, run.kind, run.done and "fin" or "partiel",
+		run.killed, run.total, run.size, table.concat(list, ","))
+	local oldest = GetServerTime() - RUN_KEEP
+	for k, line in pairs(entry.runs) do
+		if type(line) ~= "string" or (tonumber(line:match("^(%d+)")) or 0) < oldest then
+			entry.runs[k] = nil
+		end
+	end
+end
+
 local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_ENTERING_WORLD")
 events:RegisterEvent("PLAYER_LOGOUT")
@@ -401,7 +493,8 @@ local function BuildOptions()
 			SetSharing(value and true or false)
 		end)
 	local tooltip = L["Chronique de guilde du site Histoire : arrivées, départs, grades, nouvelles de guilde, "
-		.. "calendrier, message du jour, niveaux et métiers des membres, visibles des seuls joueurs qui ont un "
+		.. "calendrier, message du jour, sorties en donjon et raid, niveaux et métiers des membres, visibles des "
+		.. "seuls joueurs qui ont un "
 		.. "personnage dans la guilde. Décochée : rien n'est relevé et les relevés sont effacés."]
 	Settings.CreateCheckbox(category, setting, tooltip)
 	ns.optionsPopup = { key = "Polypode_Histoire", title = L["Polypode Histoire"], category = category,

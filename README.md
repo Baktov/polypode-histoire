@@ -192,7 +192,7 @@ Les boss tués pendant la visite restent comptés, même si l'addon est mis à j
 
 Le site Histoire peut montrer une **chronique de votre guilde** (arrivées, départs, invitations,
 promotions et rétrogradations, nouvelles de guilde, sorties du calendrier, message du jour,
-changements de niveau ou de métiers des membres), visible des **seuls joueurs qui ont un personnage
+changements de niveau ou de métiers des membres, **sorties en donjon et en raid**), visible des **seuls joueurs qui ont un personnage
 dans la guilde**. Elle est faite des relevés de tous les membres qui partagent, réunis sans doublon.
 
 - Le partage est **actif par défaut**, sans message. Pour ne pas partager :
@@ -202,6 +202,11 @@ dans la guilde**. Elle est faite des relevés de tous les membres qui partagent,
 - Partage actif, l'addon relève ce que le jeu montre à tout membre (journal des membres, nouvelles,
   calendrier, message du jour, liste des membres avec race et métiers, sans les notes), 15 secondes
   après la connexion puis toutes les 15 minutes. Les relevés partent au site avec le journal.
+- **Sorties de guilde** (1.34.0) : quand un personnage fait un donjon ou un raid avec au moins un autre
+  membre de sa guilde, l'addon note l'instance, la difficulté, l'heure du début et du dernier boss,
+  les boss tués, la fin (donjon ou raid terminé, clé M+) ou une sortie partielle, le nombre de joueurs
+  du groupe et les membres de la guilde présents. Rien n'est noté sans boss tué. Il suffit qu'un joueur
+  du groupe ait l'addon ; plusieurs relevés de la même sortie sont réunis par le site.
 - `/poly guilde` : lecture immédiate et résumé dans la discussion.
 
 ### Taille du journal et export
@@ -288,6 +293,7 @@ other language).*
 
 ## Version
 
+`1.34.0` : chronique de guilde : **sorties en donjon et en raid** avec au moins deux membres de la guilde (instance, difficulté, horaires, boss tués, fin ou partielle, membres présents), envoyées au site Histoire (Retail et WoW Forever).
 `1.33.0` : chronique de guilde (WoW Forever) : points d'Héritage du personnage joué envoyés au site (liste des membres).
 `1.32.1` : amis et communautés Battle.net : un seul événement pour le compte même quand un autre personnage ne voit l'ajout que des jours plus tard (30 jours).
 `1.32.0` : amis et communautés Battle.net : un seul événement pour le compte, même quand plusieurs de ses personnages voient l'ajout (avant : un par personnage).
