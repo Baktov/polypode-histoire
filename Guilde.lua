@@ -294,20 +294,52 @@ local function Collect(verbose)
 	end
 end
 
+-- En combat, GetGuildRosterMOTD est bloquée par le jeu (taint.log du 2026-12-09, WoW Forever) :
+-- relevé reporté à la fin du combat (PLAYER_REGEN_ENABLED), une seule fois même s'il est demandé plusieurs fois.
+local function InCombat()
+	return InCombatLockdown and InCombatLockdown()
+end
+
+local combatWait = CreateFrame("Frame")
+local pendingAfterCombat -- fonction à lancer à la fin du combat
+combatWait:SetScript("OnEvent", function(self)
+	self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+	local fn = pendingAfterCombat
+	pendingAfterCombat = nil
+	if fn then
+		fn()
+	end
+end)
+local function AfterCombat(fn)
+	pendingAfterCombat = fn
+	combatWait:RegisterEvent("PLAYER_REGEN_ENABLED")
+end
+
 local reading = false
 local function Read(verbose)
 	if reading or not IsSharing() or not CurrentGuild() then
 		return
 	end
+	if InCombat() then
+		AfterCombat(function()
+			Read(verbose)
+		end)
+		return
+	end
 	reading = true
 	Request()
-	C_Timer.After(WAIT, function()
+	local function Finish()
+		if InCombat() then
+			AfterCombat(Finish)
+			return
+		end
 		reading = false
 		local ok, err = pcall(Collect, verbose)
 		if not ok then
 			P.Debug("Histoire Guilde : " .. tostring(err))
 		end
-	end)
+	end
+	C_Timer.After(WAIT, Finish)
 end
 
 local function SetSharing(on)
