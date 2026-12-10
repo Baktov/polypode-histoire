@@ -9,6 +9,7 @@
 
 local _, ns = ...
 local P = Polypode
+local Font = P.Font or function(name) return name end -- police du thème Polypode (Polypode 2.36)
 
 local GUTTER = 48 -- largeur de la marge du fil (numéros des jours)
 local THREAD_X = 22 -- position du fil dans la marge
@@ -56,15 +57,15 @@ local function Setup(row, handlers)
 	row.num:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
 	row.num:SetPoint("CENTER", row, "LEFT", THREAD_X, 0)
 
-	row.mark = row:CreateFontString(nil, "OVERLAY", "GameFontDisable")
-	row.title = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	row.mark = row:CreateFontString(nil, "OVERLAY", Font("GameFontDisable"))
+	row.title = row:CreateFontString(nil, "OVERLAY", Font("GameFontNormal"))
 	row.title:SetWordWrap(false)
 	row.title:SetJustifyH("LEFT")
-	row.right = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	row.right = row:CreateFontString(nil, "OVERLAY", Font("GameFontHighlightSmall"))
 	row.right:SetPoint("RIGHT", -6, 0)
 	row.right:SetJustifyH("RIGHT")
 
-	row.time = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	row.time = row:CreateFontString(nil, "OVERLAY", Font("GameFontHighlightSmall"))
 	row.time:SetPoint("LEFT", GUTTER, 0)
 	row.time:SetWidth(TIME_W)
 	row.time:SetJustifyH("LEFT")
@@ -80,7 +81,7 @@ local function Setup(row, handlers)
 	row.dot:SetSize(5, 5)
 	row.dot:SetPoint("CENTER", row.iconBorder)
 	row.dot:SetColorTexture(0.6, 0.6, 0.6, 0.8)
-	row.text = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	row.text = row:CreateFontString(nil, "OVERLAY", Font("GameFontHighlight"))
 	row.text:SetPoint("LEFT", row.iconBorder, "RIGHT", 6, 0)
 	row.text:SetPoint("RIGHT", -6, 0)
 	row.text:SetJustifyH("LEFT")
@@ -137,7 +138,7 @@ local function Apply(row, item, handlers)
 			row.num:SetText(tonumber(item.key:sub(9, 10)))
 			row.mark:SetPoint("LEFT", GUTTER, 0)
 			row.title:SetPoint("LEFT", GUTTER + 12, 0)
-			row.title:SetFontObject("GameFontHighlight")
+			row.title:SetFontObject(Font("GameFontHighlight"))
 			row.rule:SetPoint("TOPLEFT", GUTTER, 0)
 			row.rule:SetPoint("TOPRIGHT", 0, 0)
 			row.rule:SetColorTexture(THREAD_RGB[1], THREAD_RGB[2], THREAD_RGB[3], 0.35)
@@ -157,7 +158,7 @@ local function Apply(row, item, handlers)
 		else
 			row.mark:SetPoint("LEFT", 6, 0)
 			row.title:SetPoint("LEFT", 18, 0)
-			row.title:SetFontObject(header == 1 and "GameFontNormalLarge" or "GameFontNormal")
+			row.title:SetFontObject(header == 1 and Font("GameFontNormalLarge") or Font("GameFontNormal"))
 			row.title:SetText(item.label)
 			row.rule:SetPoint("BOTTOMLEFT", 4, 2)
 			row.rule:SetPoint("BOTTOMRIGHT", -4, 2)
@@ -180,7 +181,7 @@ local function Apply(row, item, handlers)
 	if not quiet then
 		handlers.setIcon(row.icon, item)
 	end
-	row.text:SetFontObject(quiet and "GameFontHighlightSmall" or "GameFontHighlight")
+	row.text:SetFontObject(quiet and Font("GameFontHighlightSmall") or Font("GameFontHighlight"))
 	row.text:SetText(handlers.eventText(item))
 end
 
@@ -214,7 +215,7 @@ function ns.BuildList(panel, handlers, top)
 		P.SkinScrollBar(scrollBar)
 	end
 
-	local emptyText = panel:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+	local emptyText = panel:CreateFontString(nil, "OVERLAY", Font("GameFontDisable"))
 	emptyText:SetPoint("TOPLEFT", inset + 6, -top - 6)
 	emptyText:SetPoint("RIGHT", -inset, 0)
 	emptyText:SetJustifyH("LEFT")

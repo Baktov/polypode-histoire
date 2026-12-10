@@ -32,6 +32,8 @@ chaque événement, le renvoi de la session aux clients qui arrivent, et la purg
 
 ## Dépendances vers Polypode (API publique utilisée)
 
+`P.Font(nom)` (si présente, Polypode 2.36 : police du thème Polypode) : tous les noms d'objets de police du jeu (`CreateFontString`, `SetFontObject`) passent par la locale `Font = P.Font or function(name) return name end` de chaque fichier ; thème Polypode, objet de Polypode à la police choisie, changée à chaud ; sinon le nom tel quel.
+
 `P.EnableTitleDoubleClick(fenêtre, remise, hauteur)` (si présente, Polypode 2.12 : double-clic sur la barre de titre, taille par défaut). Thème et placement (si présentes) : `P.IsPolypodeTheme`, `P.GetThemeColor`, `P.OnThemeChanged` (Polypode 2.26), `P.RegisterModuleWindow(frame, "Polypode_Histoire")` après `P.SkinFrame` (clé = `spec.moduleKey` de son bouton depuis 1.23.0) et `P.RefreshDocking(frame)` au relâchement de la poignée (Polypode 2.28 : tiroir ou aimant contre la fenêtre Polypode ; 2.29 : fenêtre unique, et le relâchement de la poignée est suivi par Polypode lui-même). Poignée de redimensionnement (Histoire.lua, `Build`) : au `OnMouseDown`, ancre `TOPLEFT` (coin haut-gauche fixe) et `SetResizeBounds` maximum = place jusqu'aux bords droit et bas de l'écran, puis `StartSizing("BOTTOMRIGHT", true)` ; taille enregistrée ramenée à celle de l'écran à la construction (fenêtre centrée et `SetClampedToScreen` : sans cela, elle s'agrandissait d'un coup hors de l'écran).
 
 Noms de famille WoW Forever (1.16.1, si présentes, Polypode 2.15) : `P.HasSurnames`, `P.UnitNameParts`, `P.JoinSurname`, `P.FullName`.

@@ -2,6 +2,7 @@
 
 local _, ns = ...
 local P = Polypode
+local Font = P.Font or function(name) return name end -- police du thème Polypode (Polypode 2.36)
 local L = ns.L
 
 -- VUE « Frise » de la fenêtre Histoire (boutons Liste / Frise en haut à gauche) : axe horizontal
@@ -677,9 +678,9 @@ local function CreateMarker()
 	button.icon = button:CreateTexture(nil, "ARTWORK")
 	button.icon:SetAllPoints()
 	button.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-	button.badge = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	button.badge = button:CreateFontString(nil, "OVERLAY", Font("GameFontNormalSmall"))
 	button.badge:SetPoint("TOPRIGHT", 5, 4)
-	button.label = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	button.label = button:CreateFontString(nil, "OVERLAY", Font("GameFontHighlightSmall"))
 	button.label:SetPoint("TOP", button, "BOTTOM", 0, -1)
 	button.label:SetWidth(LABEL_PX - 8)
 	button.label:SetWordWrap(false)
@@ -779,7 +780,7 @@ local function CreateLine()
 end
 
 local function CreateText()
-	local text = area:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	local text = area:CreateFontString(nil, "OVERLAY", Font("GameFontHighlightSmall"))
 	text:SetWordWrap(false)
 	return text
 end
@@ -1059,7 +1060,7 @@ function ns.BuildFrise(parent)
 	nextBtn:SetPoint("RIGHT", previous, "LEFT", -8, 0)
 	panel.nextButton = nextBtn
 
-	periodText = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	periodText = panel:CreateFontString(nil, "OVERLAY", Font("GameFontNormal"))
 	periodText:SetPoint("LEFT", prev, "RIGHT", 6, 0)
 	periodText:SetPoint("RIGHT", nextBtn, "LEFT", -6, 0)
 	periodText:SetWordWrap(false)
@@ -1070,7 +1071,7 @@ function ns.BuildFrise(parent)
 	area:SetClipsChildren(true)
 	track = CreateFrame("Frame", nil, area)
 
-	emptyText = area:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+	emptyText = area:CreateFontString(nil, "OVERLAY", Font("GameFontDisable"))
 	emptyText:SetPoint("CENTER")
 	emptyText:SetText(L["Rien sur cette période pour les filtres cochés."])
 	emptyText:Hide()

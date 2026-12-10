@@ -2,6 +2,7 @@
 
 local _, ns = ...
 local P = Polypode
+local Font = P.Font or function(name) return name end -- police du thème Polypode (Polypode 2.36)
 local L = ns.L
 
 -- FENÊTRE « Histoire » (bouton de la barre de titre de Polypode, /poly histoire) : le journal de
@@ -657,7 +658,7 @@ local function CreateChip(parent, iconName, onClick, onEnter)
 	chip.icon:SetPoint("LEFT", 4, 0)
 	chip.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 	SetIcon(chip.icon, iconName)
-	chip.label = chip:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	chip.label = chip:CreateFontString(nil, "OVERLAY", Font("GameFontHighlightSmall"))
 	chip.label:SetPoint("LEFT", chip.icon, "RIGHT", 4, 0)
 	chip.label:SetWordWrap(false)
 	-- Sens interdit (filtre d'exclusion actif) : croix rouge sur l'icône.
@@ -815,7 +816,7 @@ local function Build()
 	patchChip:SetPoint("BOTTOMRIGHT", -24, 8)
 	frame.patchChip = patchChip
 
-	local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+	local title = frame:CreateFontString(nil, "OVERLAY", Font("GameFontNormalLarge"))
 	title:SetPoint("TOP", 0, -14)
 	title:SetText(L["Histoire"])
 	frame.TitleText = title

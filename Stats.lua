@@ -23,6 +23,7 @@
 
 local _, ns = ...
 local P = Polypode
+local Font = P.Font or function(name) return name end -- police du thème Polypode (Polypode 2.36)
 local L = ns.L
 local H = ns.H
 
@@ -678,11 +679,11 @@ local function BuildTip()
 	tip:SetBackdropBorderColor(0.6, 0.5, 0.3, 1)
 	tip:Hide()
 
-	tip.title = tip:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	tip.title = tip:CreateFontString(nil, "OVERLAY", Font("GameFontNormal"))
 	tip.title:SetPoint("TOPLEFT", 10, -10)
 	tip.title:SetPoint("RIGHT", -10, 0)
 	tip.title:SetJustifyH("LEFT")
-	tip.subtitle = tip:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	tip.subtitle = tip:CreateFontString(nil, "OVERLAY", Font("GameFontDisableSmall"))
 	tip.subtitle:SetPoint("TOPLEFT", tip.title, "BOTTOMLEFT", 0, -2)
 	tip.subtitle:SetPoint("RIGHT", -10, 0)
 	tip.subtitle:SetJustifyH("LEFT")
@@ -700,21 +701,21 @@ local function BuildTip()
 		line:SetColorTexture(1, 1, 1, i == 1 and 0.25 or 0.08)
 		line:SetHeight(1)
 		tip.grid[i] = line
-		local label = chart:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall") -- caché avec le graphique
+		local label = chart:CreateFontString(nil, "OVERLAY", Font("GameFontHighlightSmall")) -- caché avec le graphique
 		label:SetJustifyH("RIGHT")
 		label:SetWidth(AXIS_W - 6)
 		tip.yLabels[i] = label
 	end
 	tip.xLabels = {}
 	for i = 1, 3 do
-		local label = chart:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+		local label = chart:CreateFontString(nil, "OVERLAY", Font("GameFontDisableSmall"))
 		tip.xLabels[i] = label
 	end
 	tip.xLabels[1]:SetPoint("TOPLEFT", chart, "BOTTOMLEFT", 0, -3)
 	tip.xLabels[2]:SetPoint("TOP", chart, "BOTTOM", 0, -3)
 	tip.xLabels[3]:SetPoint("TOPRIGHT", chart, "BOTTOMRIGHT", 0, -3)
 	tip.lines, tip.dots, tip.legend = {}, {}, {}
-	tip.footer = tip:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	tip.footer = tip:CreateFontString(nil, "OVERLAY", Font("GameFontDisableSmall"))
 	tip.footer:SetJustifyH("LEFT")
 	tip.footer:SetWidth(TIP_W - 20)
 end
@@ -749,9 +750,9 @@ local function TipLegend(i)
 		row.swatch = row:CreateTexture(nil, "ARTWORK")
 		row.swatch:SetSize(10, 3)
 		row.swatch:SetPoint("LEFT", 0, 0)
-		row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		row.name = row:CreateFontString(nil, "OVERLAY", Font("GameFontHighlightSmall"))
 		row.name:SetPoint("LEFT", 16, 0)
-		row.value = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		row.value = row:CreateFontString(nil, "OVERLAY", Font("GameFontHighlightSmall"))
 		row.value:SetPoint("RIGHT", 0, 0)
 		row.value:SetJustifyH("RIGHT")
 		tip.legend[i] = row
@@ -946,8 +947,8 @@ local function Setup(row)
 	row.rule:SetHeight(1)
 	row.rule:SetPoint("BOTTOMLEFT", 2, 1)
 	row.rule:SetPoint("BOTTOMRIGHT", -2, 1)
-	row.mark = row:CreateFontString(nil, "OVERLAY", "GameFontDisable")
-	row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	row.mark = row:CreateFontString(nil, "OVERLAY", Font("GameFontDisable"))
+	row.name = row:CreateFontString(nil, "OVERLAY", Font("GameFontHighlightSmall"))
 	row.name:SetJustifyH("LEFT")
 	row.name:SetWordWrap(false)
 	row.cols = {}
@@ -970,7 +971,7 @@ end
 local function Column(row, i)
 	local col = row.cols[i]
 	if not col then
-		col = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		col = row:CreateFontString(nil, "OVERLAY", Font("GameFontHighlightSmall"))
 		col:SetJustifyH("RIGHT")
 		col:SetWidth(COL_W - 6)
 		col:SetWordWrap(false)
@@ -993,7 +994,7 @@ local function Apply(row, item)
 		row.mark:SetText(closed and "+" or "-")
 		row.mark:SetPoint("LEFT", 6 + indent, 0)
 		row.mark:Show()
-		row.name:SetFontObject(item.header == 1 and "GameFontNormal" or "GameFontNormalSmall")
+		row.name:SetFontObject(item.header == 1 and Font("GameFontNormal") or Font("GameFontNormalSmall"))
 		row.name:SetPoint("LEFT", 20 + indent, 0)
 		row.name:SetPoint("RIGHT", -6, 0)
 		row.name:SetText(item.name)
@@ -1003,7 +1004,7 @@ local function Apply(row, item)
 	end
 	row.mark:Hide()
 	row.rule:Hide()
-	row.name:SetFontObject("GameFontHighlightSmall")
+	row.name:SetFontObject(Font("GameFontHighlightSmall"))
 	row.name:SetPoint("LEFT", 20 + indent, 0)
 	row.name:SetPoint("RIGHT", -(#columns * COL_W) - 4, 0)
 	row.name:SetText(item.name)
@@ -1049,7 +1050,7 @@ local function LayoutColumns(keys)
 	for i, column in ipairs(columns) do
 		local label = columnHeader.labels[i]
 		if not label then
-			label = columnHeader:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+			label = columnHeader:CreateFontString(nil, "OVERLAY", Font("GameFontNormalSmall"))
 			label:SetJustifyH("RIGHT")
 			label:SetWidth(COL_W - 6)
 			label:SetWordWrap(false)
@@ -1070,7 +1071,7 @@ function ns.BuildStats(parent)
 	searchBox:SetSize(160, 18)
 	searchBox:SetPoint("TOPLEFT", 14, -7)
 	searchBox:SetAutoFocus(false)
-	searchBox.placeholder = searchBox:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	searchBox.placeholder = searchBox:CreateFontString(nil, "OVERLAY", Font("GameFontDisableSmall"))
 	searchBox.placeholder:SetPoint("LEFT", 2, 0)
 	searchBox.placeholder:SetText(L["Rechercher..."])
 	searchBox:SetScript("OnTextChanged", function(self)
@@ -1086,7 +1087,7 @@ function ns.BuildStats(parent)
 		P.SkinEditBox(searchBox)
 	end
 
-	countText = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	countText = panel:CreateFontString(nil, "OVERLAY", Font("GameFontDisableSmall"))
 	countText:SetPoint("LEFT", searchBox, "RIGHT", 10, 0)
 	countText:SetPoint("RIGHT", -10, 0)
 	countText:SetJustifyH("RIGHT")
@@ -1096,7 +1097,7 @@ function ns.BuildStats(parent)
 	columnHeader:SetPoint("TOPRIGHT", -6, -30)
 	columnHeader:SetHeight(16)
 	columnHeader.labels = {}
-	local statLabel = columnHeader:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	local statLabel = columnHeader:CreateFontString(nil, "OVERLAY", Font("GameFontNormalSmall"))
 	statLabel:SetPoint("LEFT", 20, 0)
 	statLabel:SetText(L["Statistique"])
 
@@ -1123,7 +1124,7 @@ function ns.BuildStats(parent)
 	end
 	list = scrollBox
 
-	panel.emptyText = panel:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+	panel.emptyText = panel:CreateFontString(nil, "OVERLAY", Font("GameFontDisable"))
 	panel.emptyText:SetPoint("TOPLEFT", 12, -top - 6)
 	panel.emptyText:SetPoint("RIGHT", -12, 0)
 	panel.emptyText:SetJustifyH("LEFT")
