@@ -293,6 +293,8 @@ other language).*
 
 ## Version
 
+`1.35.1` : allemand : guillemets » « à la place de „ “, absents des polices du jeu.
+
 `1.35.0` : avec Polypode 2.36, les textes de ses fenêtres suivent l'option **Police du thème Polypode** (police du jeu, Alegreya Sans, Arial Narrow ou Fira Sans Light), changée tout de suite. Avec un autre thème, ou une version plus ancienne de Polypode, rien ne change.
 `1.34.1` : chronique de guilde : plus d'« action bloquée par le jeu » en combat, le relevé de guilde attend la fin du combat.
 `1.34.0` : chronique de guilde : **sorties en donjon et en raid** avec au moins deux membres de la guilde (instance, difficulté, horaires, boss tués, fin ou partielle, membres présents), envoyées au site Histoire (Retail et WoW Forever).
