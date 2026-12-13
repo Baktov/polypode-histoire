@@ -570,6 +570,40 @@ local function Say(text, r, g, b)
 	end
 end
 
+-- WoW Forever : donjon de Donjons.lua pour ce numéro d'instance (table FOREVER_INSTANCES, ou instance
+-- notée en jeu à la mort d'un boss de la table) : clé, nom du boss final ; ou nil.
+local function ForeverInstance(instanceID)
+	if IS_RETAIL or not instanceID or Secret(instanceID) then
+		return nil
+	end
+	local known = ns.FOREVER_INSTANCES and ns.FOREVER_INSTANCES[instanceID]
+	if known and ns.FOREVER_DUNGEONS[known.key] then
+		return known.key, known.final
+	end
+	local learned = PolypodeHistoireDB and PolypodeHistoireDB.foreverInstances
+	local key = learned and learned[instanceID]
+	if key and ns.FOREVER_DUNGEONS[key] then
+		return key
+	end
+	return nil
+end
+
+-- Note l'instance du donjon de Donjons.lua dont un boss vient d'être tué (ForeverInstance).
+local function LearnForeverInstance(encounterID, encounterName)
+	local forever = ForeverDungeon(encounterID)
+	local instanceID = select(8, GetInstanceInfo())
+	if not forever or not instanceID or Secret(instanceID) then
+		return
+	end
+	PolypodeHistoireDB = PolypodeHistoireDB or {}
+	PolypodeHistoireDB.foreverInstances = PolypodeHistoireDB.foreverInstances or {}
+	PolypodeHistoireDB.foreverInstances[instanceID] = forever.key
+	if encounterName and encounterName ~= "?" then
+		PolypodeHistoireDB.foreverBosses = PolypodeHistoireDB.foreverBosses or {}
+		PolypodeHistoireDB.foreverBosses[encounterID] = encounterName
+	end
+end
+
 function ns.CheckDungeon(detail, atEntry)
 	local name, instanceType, _, _, _, _, _, instanceID = GetInstanceInfo()
 	if instanceType ~= "party" or Secret(name) then
@@ -579,13 +613,17 @@ function ns.CheckDungeon(detail, atEntry)
 		return
 	end
 	local bosses = JournalBosses()
-	local key
+	local key, finalName
 	for _, boss in ipairs(bosses or {}) do
 		local forever = ForeverDungeon(boss[1])
 		if forever then
 			key = forever.key
 			break
 		end
+	end
+	-- Journal des donjons muet (Mortemines sur Forever) : donjon retrouvé par son numéro d'instance.
+	if not key then
+		key, finalName = ForeverInstance(instanceID)
 	end
 	local function BossName(ids)
 		for _, boss in ipairs(bosses or {}) do
@@ -595,7 +633,13 @@ function ns.CheckDungeon(detail, atEntry)
 				end
 			end
 		end
-		return "?"
+		local learned = PolypodeHistoireDB and PolypodeHistoireDB.foreverBosses
+		for _, id in ipairs(ids) do
+			if learned and learned[id] then
+				return learned[id]
+			end
+		end
+		return finalName or "?"
 	end
 	if key then
 		local final = ns.FOREVER_FINAL and ns.FOREVER_FINAL[key]
@@ -889,6 +933,7 @@ local function OnEncounterEnd(encounterID, encounterName, difficultyID, _, succe
 			visit.difficulty = difficultyID
 		end
 		-- boss tués pendant la visite (sans visite connue : ce seul boss)
+		LearnForeverInstance(encounterID, encounterName)
 		local record = visit and visit.kills or { kills = {}, done = {} }
 		local new = not record.kills[encounterID]
 		record.kills[encounterID] = true

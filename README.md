@@ -293,6 +293,8 @@ other language).*
 
 ## Version
 
+`1.35.2` : WoW Forever : les **Mortemines** ne sont plus annoncées « inconnues » à l'entrée (le Journal des donjons du jeu ne donne pas leurs boss) : donjon retrouvé par son numéro d'instance. Chaque boss tué d'un donjon connu note aussi son instance, pour reconnaître ce donjon dès l'entrée la fois suivante.
+
 `1.35.1` : allemand : guillemets » « à la place de „ “, absents des polices du jeu.
 
 `1.35.0` : avec Polypode 2.36, les textes de ses fenêtres suivent l'option **Police du thème Polypode** (police du jeu, Alegreya Sans, Arial Narrow ou Fira Sans Light), changée tout de suite. Avec un autre thème, ou une version plus ancienne de Polypode, rien ne change.

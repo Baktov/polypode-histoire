@@ -277,6 +277,14 @@ ns.FOREVER_DUNGEONS = {
 	},
 }
 
+-- Numéro d'instance (8e valeur de GetInstanceInfo) → donjon, pour /poly donjon et le message d'entrée
+-- quand le Journal des donjons ne donne pas les boss du donjon (Mortemines sur Forever, 1.35.2) ;
+-- final = nom du boss final pour le message. Complété en jeu : chaque boss de la table tué note son
+-- instance (PolypodeHistoireDB.foreverInstances, Journal.lua).
+ns.FOREVER_INSTANCES = {
+	[36] = { key = "The Deadmines", final = "Edwin VanCleef" },
+}
+
 -- Boss final de chaque donjon (numéros de combat) : le donjon est aussi noté terminé à sa mort, même
 -- si des boss facultatifs ont été laissés (ex. Kresh et Skum aux Cavernes des lamentations). Absents :
 -- donjons sans fin imposée (Gouffre de Ragefeu, Prison de Hurlevent : boss dans n'importe quel
