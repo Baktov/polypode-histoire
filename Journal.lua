@@ -1581,6 +1581,18 @@ local function CheckSocial()
 	end
 end
 
+-- Race de chaque personnage (1.36.0), dans le fichier de compte pour le site Histoire (onglet
+-- Grille : l'armurerie de Blizzard ne connaît pas les bas niveaux) : { file, id, name } de
+-- UnitRace (fichier, numéro, nom traduit ; les Éolides de WoW Forever n'ont pas toujours de fichier).
+local function RecordRace()
+	local name, file, id = UnitRace("player")
+	if not name or Secret(name) then
+		return
+	end
+	store.races = store.races or {}
+	store.races[ns.CharKey()] = { file = file, id = id, name = name }
+end
+
 local function ScheduleSocial()
 	if socialReady and not socialPending then
 		socialPending = true
@@ -1610,6 +1622,7 @@ events:SetScript("OnEvent", function(_, event, ...)
 			store.days = store.days or {}
 			store.ilvl = store.ilvl or {}
 			store.guilds = store.guilds or {}
+			store.races = store.races or {}
 			store.deleted = store.deleted or {}
 			-- Traces de retrait trop anciennes (ou illisibles) oubliées.
 			local oldest = GetServerTime() - DELETED_KEEP
@@ -1644,6 +1657,7 @@ events:SetScript("OnEvent", function(_, event, ...)
 			end
 		end
 		CheckTeams(true)
+		RecordRace()
 		C_Timer.After(ILVL_DELAY, CheckItemLevel)
 		UpdateDelveState()
 		UpdateVisit(isReload)

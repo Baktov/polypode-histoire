@@ -243,6 +243,9 @@ guilds = { -- journal seulement (1.18.0) : guilde actuelle de chaque personnage,
 	["Mordsith-Elune"] = { name = "Les Polypodes", realm = "Elune" },
 	["Darà-Elune"] = "",
 },
+races = { -- journal seulement (1.36.0) : race de chaque personnage (fichier, numéro, nom traduit)
+	["Mordsith-Elune"] = { file = "BloodElf", id = 10, name = "Elfe de sang" },
+},
 ```
 
 Un logiciel qui garde son propre historique doit retirer les événements listés dans `deleted`.
@@ -292,6 +295,8 @@ other language).*
 ---
 
 ## Version
+
+`1.36.0` : la **race** de chaque personnage est gardée dans le journal (`races`), pour l'onglet Grille du site Histoire (l'armurerie de Blizzard ne connaît pas les personnages de bas niveau).
 
 `1.35.2` : WoW Forever : les **Mortemines** ne sont plus annoncées « inconnues » à l'entrée (le Journal des donjons du jeu ne donne pas leurs boss) : donjon retrouvé par son numéro d'instance. Chaque boss tué d'un donjon connu note aussi son instance, pour reconnaître ce donjon dès l'entrée la fois suivante.
 

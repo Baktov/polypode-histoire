@@ -231,6 +231,9 @@ guilds = { -- journal only (1.18.0): current guild of each character, "" = no gu
 	["Mordsith-Elune"] = { name = "Les Polypodes", realm = "Elune" },
 	["Darà-Elune"] = "",
 },
+races = { -- journal only (1.36.0): race of each character (file, number, translated name)
+	["Mordsith-Elune"] = { file = "BloodElf", id = 10, name = "Elfe de sang" },
+},
 ```
 
 Software keeping its own history must remove the events listed in `deleted`.
