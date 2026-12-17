@@ -296,6 +296,8 @@ other language).*
 
 ## Version
 
+`1.37.0` : garde la **liste d'addons** confiée par Polypode Profil (« Envoyer au site Histoire », essai réservé pour l'instant au développeur), envoyée au site Histoire avec le journal (`addonShares`, dernière liste de chaque personnage).
+
 `1.36.0` : la **race** de chaque personnage est gardée dans le journal (`races`), pour l'onglet Grille du site Histoire (l'armurerie de Blizzard ne connaît pas les personnages de bas niveau).
 
 `1.35.2` : WoW Forever : les **Mortemines** ne sont plus annoncées « inconnues » à l'entrée (le Journal des donjons du jeu ne donne pas leurs boss) : donjon retrouvé par son numéro d'instance. Chaque boss tué d'un donjon connu note aussi son instance, pour reconnaître ce donjon dès l'entrée la fois suivante.

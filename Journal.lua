@@ -1593,6 +1593,37 @@ local function RecordRace()
 	store.races[ns.CharKey()] = { file = file, id = id, name = name }
 end
 
+-- Liste d'addons confiée par Polypode Profil (1.37.0, « Envoyer au site Histoire ») : chaîne au
+-- format du site, rangée dans le fichier de compte (addonShares[clé] = { at, text }) que
+-- l'utilitaire d'envoi transmet au site Histoire. Copie dans PolypodeHistoireChar.addonShare,
+-- remise à chaque entrée dans le monde : un autre client de multibox qui quitte après celui-ci
+-- réécrit le fichier de compte sans elle.
+local ADDON_SHARE_MAX = 300 * 1024
+local function KeepAddonShare()
+	local own = PolypodeHistoireChar and PolypodeHistoireChar.addonShare
+	if type(own) ~= "table" or type(own.text) ~= "string" then
+		return
+	end
+	store.addonShares = store.addonShares or {}
+	local key = ns.CharKey()
+	local known = store.addonShares[key]
+	if type(known) ~= "table" or (tonumber(known.at) or 0) < (tonumber(own.at) or 0) then
+		store.addonShares[key] = { at = own.at, text = own.text }
+	end
+end
+
+-- Appelée par Polypode Profil : vrai si la liste est gardée (envoyée au prochain /reload ou à la
+-- fermeture du jeu, par l'utilitaire d'envoi).
+function P.HistoireAddonShare(text)
+	if not store or type(text) ~= "string" or text == "" or #text > ADDON_SHARE_MAX then
+		return false
+	end
+	PolypodeHistoireChar = PolypodeHistoireChar or {}
+	PolypodeHistoireChar.addonShare = { at = GetServerTime(), text = text }
+	KeepAddonShare()
+	return true
+end
+
 local function ScheduleSocial()
 	if socialReady and not socialPending then
 		socialPending = true
@@ -1658,6 +1689,7 @@ events:SetScript("OnEvent", function(_, event, ...)
 		end
 		CheckTeams(true)
 		RecordRace()
+		KeepAddonShare()
 		C_Timer.After(ILVL_DELAY, CheckItemLevel)
 		UpdateDelveState()
 		UpdateVisit(isReload)
