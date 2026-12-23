@@ -30,6 +30,7 @@ local L = ns.L
 --   rcp  métier~nombre~ids~noms  recettes apprises (1.17.0) : regroupées par métier pendant
 --                     RECIPE_BATCH secondes ; ids (10 au plus) séparés par « , », noms (3 au plus)
 --                     par « ; »
+--   skl  id~palier~nom  palier de crochetage atteint (WoW Forever, 1.38.0 : tous les SKILL_STEP points)
 --   renown id~niveau~faction  palier de renom atteint (faction majeure)
 --   rep  id~rang~faction~niveau  rang de réputation atteint (rang = texte du jeu : « Révéré », rang
 --                     d'amitié… ; niveau = numéro du rang), noté seulement en montant
@@ -1624,6 +1625,70 @@ function P.HistoireAddonShare(text)
 	return true
 end
 
+-- COMPÉTENCES (WoW Forever, 1.38.0) : crochetage, Défense et armes du personnage joué, par C_SkillInfo ;
+-- { [skillID] = « id~niveau~max~nom » }, nil ailleurs. PolypodeHistoireChar.skills garde les dernières
+-- valeurs connues : un groupe replié dans l'onglet « Compétences » du jeu disparaît de la liste.
+-- Lues par Guilde.lua (chronique de guilde) ; paliers de crochetage notés au journal, première
+-- lecture = référence.
+local WEAPON_CATEGORY, DEFENSE_SKILL, LOCKPICKING_SKILL = 6, 95, 633
+local SKILL_STEP = 75
+local skillsPending
+
+function ns.ReadSkills()
+	local api = C_SkillInfo
+	if (select(4, GetBuildInfo()) or 0) >= 100000 or not (api and api.GetNumSkillLines and api.GetSkillLineInfo) then
+		return nil
+	end
+	PolypodeHistoireChar = PolypodeHistoireChar or {}
+	local skills = PolypodeHistoireChar.skills or {}
+	PolypodeHistoireChar.skills = skills
+	local function Note(info)
+		if type(info) ~= "table" or info.isHeader or Secret(info.rank) or Secret(info.name)
+			or (info.rank or 0) <= 0 or (info.maxRank or 0) <= 0 then
+			return
+		end
+		if info.skillLineCategoryID == WEAPON_CATEGORY or info.skillID == DEFENSE_SKILL
+			or info.skillID == LOCKPICKING_SKILL then
+			skills[info.skillID] = table.concat({ info.skillID, info.rank, info.maxRank, Clean(info.name) }, SEP)
+		end
+	end
+	-- D'abord par numéro (groupe replié), puis la liste.
+	for id in pairs(skills) do
+		local ok, info = pcall(api.GetSkillLineInfoByID or api.GetSkillLineInfo, id)
+		if ok and type(info) == "table" and info.skillID == id then
+			Note(info)
+		end
+	end
+	for index = 1, api.GetNumSkillLines() or 0 do
+		Note(api.GetSkillLineInfo(index))
+	end
+	return skills
+end
+
+local function CheckSkills()
+	skillsPending = nil
+	local ok, skills = pcall(ns.ReadSkills)
+	local line = ok and skills and skills[LOCKPICKING_SKILL]
+	if not line then
+		return
+	end
+	local _, rank, _, name = strsplit(SEP, line)
+	rank = tonumber(rank) or 0
+	local known = PolypodeHistoireChar.lockpicking
+	PolypodeHistoireChar.lockpicking = math.max(known or 0, rank)
+	local step = math.floor(rank / SKILL_STEP)
+	if known and step > math.floor(known / SKILL_STEP) then
+		Record("skl", LOCKPICKING_SKILL, step * SKILL_STEP, name)
+	end
+end
+
+local function ScheduleSkills()
+	if not skillsPending then
+		skillsPending = true
+		C_Timer.After(2, CheckSkills)
+	end
+end
+
 local function ScheduleSocial()
 	if socialReady and not socialPending then
 		socialPending = true
@@ -1639,7 +1704,8 @@ for _, event in ipairs({ "PLAYER_LEVEL_UP", "ACHIEVEMENT_EARNED", "PLAYER_EQUIPM
 	"PLAYER_AVG_ITEM_LEVEL_UPDATE", "GROUP_ROSTER_UPDATE", "ENCOUNTER_END", "SCENARIO_COMPLETED",
 	"CHALLENGE_MODE_COMPLETED", "SCENARIO_UPDATE", "SCENARIO_CRITERIA_UPDATE", "NEW_TOY_ADDED", "NEW_MOUNT_ADDED",
 	"NEW_PET_ADDED", "NEW_RECIPE_LEARNED", "MAJOR_FACTION_RENOWN_LEVEL_CHANGED", "FACTION_STANDING_CHANGED", "FRIENDLIST_UPDATE",
-	"BN_FRIEND_LIST_SIZE_CHANGED", "PLAYER_GUILD_UPDATE", "CLUB_ADDED", "CLUB_REMOVED", "CHAT_MSG_SYSTEM" }) do
+	"BN_FRIEND_LIST_SIZE_CHANGED", "PLAYER_GUILD_UPDATE", "CLUB_ADDED", "CLUB_REMOVED", "CHAT_MSG_SYSTEM",
+	"SKILL_LINES_CHANGED" }) do
 	if not C_EventUtils or not C_EventUtils.IsEventValid or C_EventUtils.IsEventValid(event) then
 		events:RegisterEvent(event)
 	end
@@ -1691,6 +1757,7 @@ events:SetScript("OnEvent", function(_, event, ...)
 		RecordRace()
 		KeepAddonShare()
 		C_Timer.After(ILVL_DELAY, CheckItemLevel)
+		ScheduleSkills()
 		UpdateDelveState()
 		UpdateVisit(isReload)
 		C_Timer.After(5, CollectGuildRun)
@@ -1748,5 +1815,7 @@ events:SetScript("OnEvent", function(_, event, ...)
 		ScheduleSocial()
 	elseif event == "CHALLENGE_MODE_COMPLETED" then
 		OnChallengeCompleted()
+	elseif event == "SKILL_LINES_CHANGED" then
+		ScheduleSkills()
 	end
 end)

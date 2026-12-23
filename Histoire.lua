@@ -34,7 +34,7 @@ local FILTERS = {
 	{ key = "dungeon", label = L["Donjons"], tip = L["Entrées dans un donjon, donjons terminés et clés mythiques+."] },
 	{ key = "raid", label = L["Raids"], tip = L["Entrées dans un raid et boss de raid vaincus."] },
 	{ key = "coll", label = L["Collections"], tip = L["Jouets, montures et mascottes obtenus."] },
-	{ key = "craft", label = L["Métiers"], tip = L["Nouvelles recettes apprises."] },
+	{ key = "craft", label = L["Métiers"], tip = L["Nouvelles recettes apprises et paliers de crochetage."] },
 	{ key = "rep", label = L["Renom et réputation"], tip = L["Paliers de renom et rangs de réputation "
 		.. "atteints (amitié comprise)."] },
 	{ key = "social", label = L["Social"], tip = L["Amis (du personnage ou Battle.net) ajoutés ou "
@@ -42,7 +42,7 @@ local FILTERS = {
 }
 local CATEGORY_OF_KIND = { ["in"] = "conn", out = "conn", ach = "ach", delve = "delve", dng = "dungeon",
 	dngp = "dungeon", mplus = "dungeon", boss = "raid", toy = "coll", mount = "coll", pet = "coll", renown = "rep", rep = "rep",
-	rcp = "craft", friend = "social", guild = "social", club = "social" }
+	rcp = "craft", skl = "craft", friend = "social", guild = "social", club = "social" }
 local CATEGORY_OF_ENTRY = { delve = "delve", party = "dungeon", raid = "raid" }
 -- Icônes du jeu (Interface\Icons) par type d'événement (liste et frise, mêmes que le site Histoire)
 -- et par catégorie de filtre (pastilles du bas de la fenêtre). Absentes d'un client (WoW Forever) :
@@ -54,7 +54,7 @@ local ICONS = {
 	rep = "achievement_reputation_01", friend = "achievement_guildperk_everybodysfriend",
 	guild = "inv_shirt_guildtabard_01", club = "inv_misc_groupneedmore", grp = "inv_misc_groupneedmore",
 	lvl = "achievement_level_80", ilvl = "inv_sword_04", enter = "spell_arcane_portaldalaran",
-	rcp = "trade_blacksmithing", dngp = "inv_misc_map_01",
+	rcp = "trade_blacksmithing", skl = "spell_nature_moonkey", dngp = "inv_misc_map_01",
 }
 local CATEGORY_ICONS = {
 	conn = "spell_holy_borrowedtime", ach = ICONS.ach, delve = ICONS.delve, dungeon = ICONS.dng, raid = ICONS.boss,
@@ -348,6 +348,8 @@ local function EventText(line)
 		local list = table.concat(names, ", ") .. (count > #names and "…" or "")
 		return say(L["%s apprend %s recettes%s : %s"], L["%s apprennent %s recettes%s : %s"], count,
 			details(profession), list)
+	elseif kind == "skl" then
+		return say(L["%s atteint |cffffd200%s|r en %s"], L["%s atteignent |cffffd200%s|r en %s"], f[5] or "?", f[6] or "?")
 	elseif kind == "friend" then
 		local added = f[5] == "+"
 		if f[6] == "b" then

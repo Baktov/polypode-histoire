@@ -296,6 +296,8 @@ other language).*
 
 ## Version
 
+`1.38.0` : WoW Forever : **crochetage** : paliers de 75 points notés au journal (filtre « Métiers ») ; crochetage, Défense et compétences d'arme du personnage joué envoyés au site avec la chronique de guilde.
+
 `1.37.0` : garde la **liste d'addons** confiée par Polypode Profil (« Envoyer au site Histoire », essai réservé pour l'instant au développeur), envoyée au site Histoire avec le journal (`addonShares`, dernière liste de chaque personnage).
 
 `1.36.0` : la **race** de chaque personnage est gardée dans le journal (`races`), pour l'onglet Grille du site Histoire (l'armurerie de Blizzard ne connaît pas les personnages de bas niveau).

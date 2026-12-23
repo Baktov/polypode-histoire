@@ -23,6 +23,8 @@ local L = ns.L
 --   legacy   = { [nom-royaume] = points } : points d'Héritage (WoW Forever, 1.33.0) des personnages
 --              de ce joueur dans la guilde, relevés quand ils sont joués (renom de la faction
 --              LEGACY_FACTION, le chiffre de la fenêtre « Héritage »), illisibles pour les autres.
+--   skills   = { [nom-royaume] = { "numéro~niveau~max~nom" } } : crochetage, Défense et armes (WoW
+--              Forever, 1.38.0) des personnages de ce joueur, comme legacy (ns.ReadSkills, Journal.lua).
 -- Lecture : demandes au jeu (Request), puis lecture WAIT secondes plus tard (Collect), 15 s après
 -- l'entrée dans le monde puis toutes les PERIOD secondes. Toute lecture est protégée (Try, pcall) :
 -- une fonction absente (WoW Forever) laisse sa rubrique vide. Valeurs secrètes jamais lues.
@@ -272,10 +274,21 @@ local function Collect(verbose)
 		entry.members = members
 	end
 	local legacy = ReadLegacy()
-	local me = legacy and RosterNameOfPlayer()
-	if me then
+	local okSkills, skills = Try(ns.ReadSkills)
+	skills = okSkills and skills and next(skills) and skills or nil
+	local me = (legacy or skills) and RosterNameOfPlayer()
+	if me and legacy then
 		entry.legacy = entry.legacy or {}
 		entry.legacy[me] = legacy
+	end
+	if me and skills then
+		local lines = {}
+		for _, line in pairs(skills) do
+			lines[#lines + 1] = line
+		end
+		table.sort(lines)
+		entry.skills = entry.skills or {}
+		entry.skills[me] = lines
 	end
 	local okMotd, motd = Try(GetGuildRosterMOTD)
 	if okMotd and type(motd) == "string" then
