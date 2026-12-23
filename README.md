@@ -188,9 +188,23 @@ lancer le premier combat :
 Les boss tués pendant la visite restent comptés, même si l'addon est mis à jour après le premier boss
 (après un `/reload` dans le donjon).
 
+### Graphiques
+
+Bouton **Graphiques** (à droite de Stats) : vos personnages au fil du temps, comme l'onglet Graphiques du
+site Histoire, sur Retail et WoW Forever :
+
+- **Niveau** et **niveau d'objet** : une courbe par personnage, à la couleur de sa classe, jusqu'à six ;
+  au-delà, la moyenne. Survol : valeurs du jour ;
+- **temps joué par semaine** (26 dernières au plus ; survol : détail par personnage) et par personnage ;
+- répartition des niveaux, des classes et des races.
+
+**Choisir...**, en haut à droite : tous les personnages, une équipe de Polypode ou un seul personnage. Les
+graphiques lisent le journal : après un export, les jours partis dans l'archive n'y sont plus (le site,
+lui, garde tout). La race est connue après une connexion du personnage avec la version 1.36.0 ou plus.
+
 ### Guilde
 
-Bouton **Guilde** (à droite de Stats) : votre guilde dans le jeu, comme sur le site Histoire, sur Retail
+Bouton **Guilde** (à droite de Graphiques) : votre guilde dans le jeu, comme sur le site Histoire, sur Retail
 et WoW Forever. Quatre pages :
 
 - **Chronique** : message du jour, sorties à venir du calendrier, puis jour par jour les arrivées, départs,
@@ -321,6 +335,7 @@ other language).*
 
 ## Version
 
+`1.40.0` : bouton **Graphiques** : niveau, niveau d'objet et temps joué de vos personnages au fil du temps, répartition par niveau, classe et race, pour tous, une équipe ou un seul personnage (Retail et WoW Forever) ; titre de la fenêtre décalé quand les boutons prennent sa place.
 `1.39.0` : bouton **Guilde** : chronique, membres, frise et graphiques de la guilde dans le jeu (Retail et WoW Forever), choix de la guilde si vos personnages en ont plusieurs ; relevé quotidien des niveaux et du nombre de membres par grade ; partage refusé : relevés gardés sur ce PC au lieu d'être effacés, rien n'est envoyé.
 `1.38.0` : WoW Forever : **crochetage** : paliers de 75 points notés au journal (filtre « Métiers ») ; crochetage, Défense et compétences d'arme du personnage joué envoyés au site avec la chronique de guilde.
 

@@ -117,7 +117,8 @@ local function Settings()
 	if PolypodeHistoireDB.showPatches == nil then
 		PolypodeHistoireDB.showPatches = true
 	end
-	if PolypodeHistoireDB.view ~= "frise" and PolypodeHistoireDB.view ~= "guilde" and not (PolypodeHistoireDB.view == "stats" and ns.STATS_ENABLED) then
+	if PolypodeHistoireDB.view ~= "frise" and PolypodeHistoireDB.view ~= "guilde" and PolypodeHistoireDB.view ~= "graphiques"
+		and not (PolypodeHistoireDB.view == "stats" and ns.STATS_ENABLED) then
 		PolypodeHistoireDB.view = "liste"
 	end
 	return PolypodeHistoireDB
@@ -923,6 +924,10 @@ local function Build()
 			or L["Statistiques de tous les personnages (onglet Statistiques du panneau du personnage), relevées chaque "
 				.. "jour ; survol d'une ligne : courbe de son évolution, une par personnage."] }
 	end
+	if ns.BuildCharts then
+		views[#views + 1] = { key = "graphiques", label = L["Graphiques"], tip = L["Vos personnages au fil du temps : niveau, "
+			.. "niveau d'objet, temps joué, répartitions ; pour tous, une équipe ou un seul."] }
+	end
 	if ns.BuildGuild then
 		views[#views + 1] = { key = "guilde", label = L["Guilde"], tip = L["Votre guilde : chronique, membres, frise et "
 			.. "graphiques, d'après les relevés de vos personnages."] }
@@ -942,6 +947,21 @@ local function Build()
 		frame.viewButtons[#frame.viewButtons + 1] = button
 		previousView = button
 	end
+	-- Titre centré, ou à droite des boutons de vue quand ils prennent sa place (fenêtre étroite).
+	local function PlaceTitle()
+		local buttonsRight = 12
+		for _, button in ipairs(frame.viewButtons) do
+			buttonsRight = buttonsRight + button:GetWidth() + 2
+		end
+		title:ClearAllPoints()
+		if (frame:GetWidth() - title:GetStringWidth()) / 2 < buttonsRight + 8 then
+			title:SetPoint("TOPLEFT", buttonsRight + 10, -14)
+		else
+			title:SetPoint("TOP", 0, -14)
+		end
+	end
+	frame:HookScript("OnSizeChanged", PlaceTitle)
+	PlaceTitle()
 	if ns.BuildFrise then
 		frame.frisePanel = ns.BuildFrise(frame)
 		frame.frisePanel:SetPoint("TOPLEFT", 12, -36)
@@ -953,6 +973,12 @@ local function Build()
 		frame.statsPanel:SetPoint("TOPLEFT", 12, -36)
 		frame.statsPanel:SetPoint("BOTTOMRIGHT", -12, 34)
 		frame.statsPanel:Hide()
+	end
+	if ns.BuildCharts then
+		frame.chartsPanel = ns.BuildCharts(frame)
+		frame.chartsPanel:SetPoint("TOPLEFT", 12, -36)
+		frame.chartsPanel:SetPoint("BOTTOMRIGHT", -12, 12)
+		frame.chartsPanel:Hide()
 	end
 	if ns.BuildGuild then
 		frame.guildPanel = ns.BuildGuild(frame)
@@ -1028,7 +1054,8 @@ function ns.Refresh()
 	local frise = view == "frise" and frame.frisePanel
 	local stats = view == "stats" and frame.statsPanel
 	local guild = view == "guilde" and frame.guildPanel
-	local current = guild and "guilde" or stats and "stats" or frise and "frise" or "liste"
+	local charts = view == "graphiques" and frame.chartsPanel
+	local current = guild and "guilde" or charts and "graphiques" or stats and "stats" or frise and "frise" or "liste"
 	for _, button in ipairs(frame.viewButtons) do
 		if button.view == current then
 			button:LockHighlight()
@@ -1036,23 +1063,30 @@ function ns.Refresh()
 			button:UnlockHighlight()
 		end
 	end
-	-- Vues Stats et Guilde : ni filtres ni case « Ext » (propres au journal).
+	-- Vues Stats, Graphiques et Guilde : ni filtres ni case « Ext » (propres au journal).
 	for _, chip in ipairs(frame.filterChips) do
-		chip:SetShown(not stats and not guild)
+		chip:SetShown(not stats and not guild and not charts)
 	end
-	frame.patchChip:SetShown(not stats and not guild)
+	frame.patchChip:SetShown(not stats and not guild and not charts)
 	if frame.statsPanel and not stats then
 		frame.statsPanel:Hide()
 	end
 	if frame.guildPanel then
 		frame.guildPanel:SetShown(guild and true or false)
 	end
-	if guild then
+	if frame.chartsPanel then
+		frame.chartsPanel:SetShown(charts and true or false)
+	end
+	if guild or charts then
 		listPanel:Hide()
 		if frame.frisePanel then
 			frame.frisePanel:Hide()
 		end
-		ns.RefreshGuild()
+		if guild then
+			ns.RefreshGuild()
+		else
+			ns.RefreshCharts()
+		end
 		return
 	end
 	if stats then

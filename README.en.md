@@ -176,9 +176,23 @@ noted. Before the first pull:
 Bosses killed during the visit still count, even if the addon is updated after the first boss (after
 a `/reload` in the dungeon).
 
+### Charts
+
+**Charts** button (right of Stats): your characters over time, like the Charts tab of the Histoire site,
+on Retail and WoW Forever:
+
+- **Level** and **item level**: one curve per character, in its class color, up to six; beyond that, the
+  average. Hover: values of the day;
+- **time played per week** (last 26 at most; hover: detail per character) and per character;
+- breakdown by level, class and race.
+
+**Choose...**, at the top right: all characters, one Polypode team or a single character. The charts read
+the journal: after an export, the days moved to the archive are no longer there (the site keeps
+everything). A character's race is known once it has logged in with version 1.36.0 or later.
+
 ### Guild
 
-**Guild** button (right of Stats): your guild in the game, like on the Histoire site, on Retail and WoW
+**Guild** button (right of Charts): your guild in the game, like on the Histoire site, on Retail and WoW
 Forever. Four pages:
 
 - **Chronicle**: message of the day, upcoming calendar events, then day by day the joins, departures,

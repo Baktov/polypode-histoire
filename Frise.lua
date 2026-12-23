@@ -1022,9 +1022,10 @@ end
 
 -- CONSTRUCTION ------------------------------------------------------------------------------------
 
--- Outils de date et d'échelle, aussi pour la frise de guilde (GuildeVue.lua).
+-- Outils de date, d'échelle et de temps joué, aussi pour GuildeVue.lua et Graphiques.lua.
 ns.F = { SCALES = SCALES, DayParts = DayParts, DayStart = DayStart, AddDays = AddDays, Weekday = Weekday,
-	DayShort = DayShort, Period = Period, ShiftAnchor = ShiftAnchor, PeriodLabel = PeriodLabel }
+	DayShort = DayShort, Period = Period, ShiftAnchor = ShiftAnchor, PeriodLabel = PeriodLabel,
+	SortedDays = SortedDays, Intervals = Intervals, PlayedByDay = PlayedByDay }
 
 -- Panneau de la frise, posé par Histoire.lua à la place de la liste (même emplacement).
 function ns.BuildFrise(parent)

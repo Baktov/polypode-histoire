@@ -970,14 +970,9 @@ local function Bounds(points, field, minSpan)
 	return math.max(0, low - margin), high + margin
 end
 
--- Répartitions des membres cochés : niveaux par dizaines (niveau maximum à part), classes, races.
-local function Distributions()
-	local members = {}
-	for _, member in ipairs(current.members) do
-		if not offRanks[member.rank] then
-			members[#members + 1] = member
-		end
-	end
+-- Répartitions de membres { name, class, level, race } : niveaux par dizaines (niveau maximum à
+-- part ; inconnu : « ? »), classes, races.
+local function Distributions(members)
 	local function Group(keyOf, describe)
 		local groups, list = {}, {}
 		for _, member in ipairs(members) do
@@ -1003,9 +998,12 @@ local function Distributions()
 		return list
 	end
 	local levels = Group(function(member)
+		if not member.level then
+			return -1
+		end
 		return member.level >= MAX_LEVEL and MAX_LEVEL or math.floor(member.level / 10) * 10
 	end, function(low)
-		return { order = low + 1, color = GOLD, label = low == MAX_LEVEL and tostring(low)
+		return { order = low + 1, color = GOLD, label = low < 0 and "?" or low == MAX_LEVEL and tostring(low)
 			or math.max(1, low) .. " - " .. low + 9 }
 	end)
 	local classes = Group(function(member)
@@ -1020,11 +1018,12 @@ local function Distributions()
 	end, function(race)
 		return { color = { 0.62, 0.47, 0.25 }, label = race ~= "" and race or L["Inconnue"] }
 	end)
-	return #members, { { title = L["Niveaux"], bars = levels }, { title = L["Classes"], bars = classes },
+	return { { title = L["Niveaux"], bars = levels }, { title = L["Classes"], bars = classes },
 		{ title = L["Races"], bars = races } }
 end
 
-local function BuildCharts(page)
+-- Zone défilante d'une page de graphiques : { cadre défilant, cadre du contenu }.
+local function ScrollCanvas(page)
 	local scroll = CreateFrame("ScrollFrame", nil, page)
 	scroll:SetPoint("TOPLEFT", 8, 0)
 	scroll:SetPoint("BOTTOMRIGHT", -22, 6)
@@ -1046,6 +1045,94 @@ local function BuildCharts(page)
 		P.SkinScrollBar(scrollBar)
 	end
 	scrollBar:Hide() -- montrée si le contenu dépasse
+	return scroll, canvas
+end
+
+-- Barres des répartitions ; group = { label, color, count, names (infobulle), text (sinon le nombre) }.
+local function BarPool(canvas)
+	return Pool(function()
+		local bar = CreateFrame("Frame", nil, canvas)
+		bar:SetHeight(BAR_H)
+		bar:EnableMouse(true)
+		bar.label = bar:CreateFontString(nil, "OVERLAY", Font("GameFontHighlightSmall"))
+		bar.label:SetPoint("LEFT")
+		bar.label:SetWidth(96)
+		bar.label:SetJustifyH("LEFT")
+		bar.label:SetWordWrap(false)
+		bar.fill = bar:CreateTexture(nil, "ARTWORK")
+		bar.fill:SetPoint("LEFT", 100, 0)
+		bar.fill:SetHeight(BAR_H - 6)
+		bar.value = bar:CreateFontString(nil, "OVERLAY", Font("GameFontHighlightSmall"))
+		bar.value:SetPoint("LEFT", bar.fill, "RIGHT", 4, 0)
+		local hover = bar:CreateTexture(nil, "BACKGROUND")
+		hover:SetAllPoints()
+		hover:SetColorTexture(1, 1, 1, 0.07)
+		hover:Hide()
+		bar:SetScript("OnEnter", function(self)
+			hover:Show()
+			GameTooltip:SetOwner(self, "ANCHOR_TOP")
+			GameTooltip:AddLine(("%s : %s"):format(self.group.label, self.group.text or self.group.count))
+			local names = {}
+			for i = 1, math.min(40, #self.group.names) do
+				names[i] = self.group.names[i]
+			end
+			if #names > 0 then
+				GameTooltip:AddLine(table.concat(names, ", "), 1, 1, 1, true)
+			end
+			if #self.group.names > 40 then
+				GameTooltip:AddLine(L["et %d de plus"]:format(#self.group.names - 40), 0.7, 0.7, 0.7)
+			end
+			H.ShowTooltip()
+		end)
+		bar:SetScript("OnLeave", function()
+			hover:Hide()
+			GameTooltip:Hide()
+		end)
+		return bar
+	end)
+end
+
+-- Pose les blocs de barres sous y, chacun dans la colonne la plus courte ; renvoie le bas du contenu.
+local function DrawBlocks(blocks, total, width, y, Heading, bars)
+	local columns = width >= 780 and 3 or width >= 480 and 2 or 1
+	local columnWidth = (width - (columns - 1) * 20) / columns
+	local bottoms = {}
+	for i = 1, columns do
+		bottoms[i] = y
+	end
+	for _, block in ipairs(blocks) do
+		local column = 1
+		for i = 2, columns do
+			if bottoms[i] < bottoms[column] then
+				column = i
+			end
+		end
+		local left, top = (column - 1) * (columnWidth + 20), bottoms[column]
+		Heading(block.title, left, top)
+		top = top + 20
+		local most = 1
+		for _, group in ipairs(block.bars) do
+			most = math.max(most, group.count)
+		end
+		for _, group in ipairs(block.bars) do
+			local bar = bars.Acquire()
+			bar.group = group
+			bar:ClearAllPoints()
+			bar:SetPoint("TOPLEFT", left, -top)
+			bar:SetWidth(columnWidth)
+			bar.label:SetText(group.label)
+			bar.fill:SetWidth(math.max(2, (columnWidth - 170) * group.count / most))
+			bar.fill:SetColorTexture(group.color[1], group.color[2], group.color[3], 0.85)
+			bar.value:SetText(group.text or ("%d |cff999999(%d %%)|r"):format(group.count, Mix(group.count, total)))
+			top = top + BAR_H
+		end
+		bottoms[column] = top + 14
+	end
+	return math.max(unpack(bottoms))
+end
+
+local function BuildCharts(page)
+	local scroll, canvas = ScrollCanvas(page)
 
 	local chips = Pool(function()
 		return H.CreateChip(canvas, ICONS.membre, function(self)
@@ -1132,44 +1219,7 @@ local function BuildCharts(page)
 	plot:SetScript("OnLeave", Leave)
 	plot:SetScript("OnHide", Leave)
 
-	local bars = Pool(function()
-		local bar = CreateFrame("Frame", nil, canvas)
-		bar:SetHeight(BAR_H)
-		bar:EnableMouse(true)
-		bar.label = bar:CreateFontString(nil, "OVERLAY", Font("GameFontHighlightSmall"))
-		bar.label:SetPoint("LEFT")
-		bar.label:SetWidth(96)
-		bar.label:SetJustifyH("LEFT")
-		bar.label:SetWordWrap(false)
-		bar.fill = bar:CreateTexture(nil, "ARTWORK")
-		bar.fill:SetPoint("LEFT", 100, 0)
-		bar.fill:SetHeight(BAR_H - 6)
-		bar.value = bar:CreateFontString(nil, "OVERLAY", Font("GameFontHighlightSmall"))
-		bar.value:SetPoint("LEFT", bar.fill, "RIGHT", 4, 0)
-		local hover = bar:CreateTexture(nil, "BACKGROUND")
-		hover:SetAllPoints()
-		hover:SetColorTexture(1, 1, 1, 0.07)
-		hover:Hide()
-		bar:SetScript("OnEnter", function(self)
-			hover:Show()
-			GameTooltip:SetOwner(self, "ANCHOR_TOP")
-			GameTooltip:AddLine(("%s : %d"):format(self.group.label, self.group.count))
-			local names = {}
-			for i = 1, math.min(40, #self.group.names) do
-				names[i] = self.group.names[i]
-			end
-			GameTooltip:AddLine(table.concat(names, ", "), 1, 1, 1, true)
-			if #self.group.names > 40 then
-				GameTooltip:AddLine(L["et %d de plus"]:format(#self.group.names - 40), 0.7, 0.7, 0.7)
-			end
-			H.ShowTooltip()
-		end)
-		bar:SetScript("OnLeave", function()
-			hover:Hide()
-			GameTooltip:Hide()
-		end)
-		return bar
-	end)
+	local bars = BarPool(canvas)
 
 	local function Label(text, color, point, x, y)
 		local label = labels.Acquire()
@@ -1255,7 +1305,13 @@ local function BuildCharts(page)
 		end
 		y = y + 32
 
-		local total, blocks = Distributions()
+		local members = {}
+		for _, member in ipairs(current.members) do
+			if not offRanks[member.rank] then
+				members[#members + 1] = member
+			end
+		end
+		local total = #members
 		local function Heading(text, left, top)
 			local heading = headings.Acquire()
 			heading:SetText(text)
@@ -1272,44 +1328,13 @@ local function BuildCharts(page)
 		DrawCurve(width, y)
 		y = y + CHART_H + 26
 
-		-- Répartitions : chacune dans la colonne la plus courte.
-		local columns = width >= 780 and 3 or width >= 480 and 2 or 1
-		local columnWidth = (width - (columns - 1) * 20) / columns
-		local bottoms = {}
-		for i = 1, columns do
-			bottoms[i] = y
-		end
-		for _, block in ipairs(blocks) do
-			local column = 1
-			for i = 2, columns do
-				if bottoms[i] < bottoms[column] then
-					column = i
-				end
-			end
-			local left, top = (column - 1) * (columnWidth + 20), bottoms[column]
-			Heading(block.title, left, top)
-			top = top + 20
-			local most = 1
-			for _, group in ipairs(block.bars) do
-				most = math.max(most, group.count)
-			end
-			for _, group in ipairs(block.bars) do
-				local bar = bars.Acquire()
-				bar.group = group
-				bar:ClearAllPoints()
-				bar:SetPoint("TOPLEFT", left, -top)
-				bar:SetWidth(columnWidth)
-				bar.label:SetText(group.label)
-				bar.fill:SetWidth(math.max(2, (columnWidth - 170) * group.count / most))
-				bar.fill:SetColorTexture(group.color[1], group.color[2], group.color[3], 0.85)
-				bar.value:SetText(("%d |cff999999(%d %%)|r"):format(group.count, Mix(group.count, total)))
-				top = top + BAR_H
-			end
-			bottoms[column] = top + 14
-		end
-		canvas:SetSize(width, math.max(unpack(bottoms)))
+		canvas:SetSize(width, DrawBlocks(Distributions(members), total, width, y, Heading, bars))
 	end
 end
+
+-- Outils partagés avec Graphiques.lua (chargé après ce fichier).
+ns.G = { Pool = Pool, TextPool = TextPool, DateText = DateText, Bounds = Bounds, Distributions = Distributions,
+	ScrollCanvas = ScrollCanvas, BarPool = BarPool, DrawBlocks = DrawBlocks, GOLD = GOLD }
 
 -- PANNEAU -----------------------------------------------------------------------------------------
 
