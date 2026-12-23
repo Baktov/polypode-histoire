@@ -117,7 +117,7 @@ local function Settings()
 	if PolypodeHistoireDB.showPatches == nil then
 		PolypodeHistoireDB.showPatches = true
 	end
-	if PolypodeHistoireDB.view ~= "frise" and not (PolypodeHistoireDB.view == "stats" and ns.STATS_ENABLED) then
+	if PolypodeHistoireDB.view ~= "frise" and PolypodeHistoireDB.view ~= "guilde" and not (PolypodeHistoireDB.view == "stats" and ns.STATS_ENABLED) then
 		PolypodeHistoireDB.view = "liste"
 	end
 	return PolypodeHistoireDB
@@ -923,6 +923,10 @@ local function Build()
 			or L["Statistiques de tous les personnages (onglet Statistiques du panneau du personnage), relevées chaque "
 				.. "jour ; survol d'une ligne : courbe de son évolution, une par personnage."] }
 	end
+	if ns.BuildGuild then
+		views[#views + 1] = { key = "guilde", label = L["Guilde"], tip = L["Votre guilde : chronique, membres, frise et "
+			.. "graphiques, d'après les relevés de vos personnages."] }
+	end
 	for _, view in ipairs(views) do
 		local button = MakeButton(frame, view.label, 50, function()
 			Settings().view = view.key
@@ -934,6 +938,7 @@ local function Build()
 			button:SetPoint("TOPLEFT", 12, -12)
 		end
 		button.view = view.key
+		button:SetWidth(math.max(50, math.ceil(button:GetFontString():GetStringWidth()) + 14))
 		frame.viewButtons[#frame.viewButtons + 1] = button
 		previousView = button
 	end
@@ -948,6 +953,12 @@ local function Build()
 		frame.statsPanel:SetPoint("TOPLEFT", 12, -36)
 		frame.statsPanel:SetPoint("BOTTOMRIGHT", -12, 34)
 		frame.statsPanel:Hide()
+	end
+	if ns.BuildGuild then
+		frame.guildPanel = ns.BuildGuild(frame)
+		frame.guildPanel:SetPoint("TOPLEFT", 12, -36)
+		frame.guildPanel:SetPoint("BOTTOMRIGHT", -12, 12)
+		frame.guildPanel:Hide()
 	end
 
 	-- Poignée de redimensionnement (taille gardée).
@@ -1016,7 +1027,8 @@ function ns.Refresh()
 	local view = Settings().view
 	local frise = view == "frise" and frame.frisePanel
 	local stats = view == "stats" and frame.statsPanel
-	local current = stats and "stats" or frise and "frise" or "liste"
+	local guild = view == "guilde" and frame.guildPanel
+	local current = guild and "guilde" or stats and "stats" or frise and "frise" or "liste"
 	for _, button in ipairs(frame.viewButtons) do
 		if button.view == current then
 			button:LockHighlight()
@@ -1024,13 +1036,24 @@ function ns.Refresh()
 			button:UnlockHighlight()
 		end
 	end
-	-- Vue Stats : ni filtres ni case « Ext » (propres au journal).
+	-- Vues Stats et Guilde : ni filtres ni case « Ext » (propres au journal).
 	for _, chip in ipairs(frame.filterChips) do
-		chip:SetShown(not stats)
+		chip:SetShown(not stats and not guild)
 	end
-	frame.patchChip:SetShown(not stats)
+	frame.patchChip:SetShown(not stats and not guild)
 	if frame.statsPanel and not stats then
 		frame.statsPanel:Hide()
+	end
+	if frame.guildPanel then
+		frame.guildPanel:SetShown(guild and true or false)
+	end
+	if guild then
+		listPanel:Hide()
+		if frame.frisePanel then
+			frame.frisePanel:Hide()
+		end
+		ns.RefreshGuild()
+		return
 	end
 	if stats then
 		listPanel:Hide()
@@ -1115,6 +1138,8 @@ ns.H = {
 	PATCH_ICON = PATCH_ICON,
 	SetIcon = SetIcon,
 	SetEventIcon = SetEventIcon,
+	CreateChip = CreateChip,
+	PaintChip = PaintChip,
 }
 
 -- INTÉGRATION À POLYPODE --------------------------------------------------------------------------

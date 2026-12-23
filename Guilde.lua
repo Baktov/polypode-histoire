@@ -25,6 +25,10 @@ local L = ns.L
 --              LEGACY_FACTION, le chiffre de la fenêtre « Héritage »), illisibles pour les autres.
 --   skills   = { [nom-royaume] = { "numéro~niveau~max~nom" } } : crochetage, Défense et armes (WoW
 --              Forever, 1.38.0) des personnages de ce joueur, comme legacy (ns.ReadSkills, Journal.lua).
+-- Vue « Guilde » de la fenêtre (1.39.0, GuildeVue.lua) : montre ces relevés dans le jeu, avec un
+-- historique que le jeu ne donne pas (guildHistory[clé], voir HISTORIQUE). Partage refusé : tout est
+-- rangé dans PolypodeHistoireChar (fichier du personnage, jamais envoyé au site) au lieu de
+-- PolypodeHistoireData (fichier de compte, envoyé en entier par l'utilitaire du site).
 -- Lecture : demandes au jeu (Request), puis lecture WAIT secondes plus tard (Collect), 15 s après
 -- l'entrée dans le monde puis toutes les PERIOD secondes. Toute lecture est protégée (Try, pcall) :
 -- une fonction absente (WoW Forever) laisse sa rubrique vide. Valeurs secrètes jamais lues.
@@ -247,6 +251,156 @@ local function ReadMembers()
 	return lines
 end
 
+-- HISTORIQUE (1.39.0) : ce que le jeu ne garde pas, relevé jour après jour pour la vue « Guilde ».
+-- guildHistory[clé] = {
+--   days  = { ["AAAA-MM-JJ"] = "heure~grade~somme des niveaux~membres~grade~..." } : résumé du jour
+--           (dernier relevé), oublié après DAYS_KEEP ;
+--   facts = { ["niveau~nom~60"] = "heure~niveau d'avant~écart", ["metier~nom~Couture"] = "heure~~écart" } :
+--           changements vus entre deux listes des membres (écart : secondes entre les deux, donc
+--           précision de l'heure), oubliés après FACTS_KEEP }.
+-- Référence dans PolypodeHistoireChar (écrit par le seul client de ce personnage) ; avec le partage,
+-- recopié dans PolypodeHistoireData, commun aux personnages du compte, et réuni à chaque connexion
+-- (MergeHistory) : un autre client qui quitte en dernier réécrit le fichier de compte.
+local DAYS_KEEP = 730 * 86400
+local FACTS_KEEP = 90 * 86400
+
+-- Table des relevés de guilde : fichier de compte, ou celui du personnage si le partage est refusé.
+local function ChronicleStore()
+	PolypodeHistoireChar = PolypodeHistoireChar or {}
+	local root = IsSharing() and PolypodeHistoireData or PolypodeHistoireChar
+	root.guildChronicle = root.guildChronicle or {}
+	return root.guildChronicle
+end
+
+local function History(root, key)
+	root.guildHistory = root.guildHistory or {}
+	local history = root.guildHistory[key] or {}
+	root.guildHistory[key] = history
+	history.days, history.facts = history.days or {}, history.facts or {}
+	return history
+end
+
+-- Historiques à compléter : celui du personnage, et le commun si le partage est actif.
+local function Histories(key)
+	PolypodeHistoireChar = PolypodeHistoireChar or {}
+	local list = { History(PolypodeHistoireChar, key) }
+	if IsSharing() then
+		list[2] = History(PolypodeHistoireData, key)
+	end
+	return list
+end
+
+local function StampOf(text)
+	return type(text) == "string" and tonumber(text:match("^(%d+)")) or 0
+end
+
+-- Ajoute source à dest : jour, relevé le plus récent ; changement, première fois où il a été vu.
+local function MergeInto(dest, source)
+	for day, line in pairs(source.days or {}) do
+		if StampOf(line) > StampOf(dest.days[day]) then
+			dest.days[day] = line
+		end
+	end
+	for key, line in pairs(source.facts or {}) do
+		if not dest.facts[key] or StampOf(line) < StampOf(dest.facts[key]) then
+			dest.facts[key] = line
+		end
+	end
+end
+
+local function MergeHistory()
+	if not (IsSharing() and PolypodeHistoireData and PolypodeHistoireChar) then
+		return
+	end
+	for key, history in pairs(PolypodeHistoireChar.guildHistory or {}) do
+		MergeInto(History(PolypodeHistoireData, key), history)
+	end
+end
+
+local function MemberParts(line)
+	local name, _, _, level, rank, _, prof1, prof2 = strsplit("~", line)
+	return name, tonumber(level) or 0, rank or "", prof1 or "", prof2 or ""
+end
+
+-- Compare la liste des membres à la précédente (old, lue à oldAt) et note le résumé du jour.
+local function NoteHistory(key, old, oldAt, members, now)
+	local histories = Histories(key)
+	local before, anyProfession = {}, false
+	for _, line in ipairs(old or {}) do
+		local name, level, _, prof1, prof2 = MemberParts(line)
+		before[name] = { level = level, prof1 = prof1, prof2 = prof2 }
+		anyProfession = anyProfession or prof1 ~= "" or prof2 ~= ""
+	end
+	local gap = math.max(0, now - (tonumber(oldAt) or now))
+	local function Fact(kind, name, what, from)
+		local factKey = Join(kind, name, what)
+		for _, history in ipairs(histories) do
+			history.facts[factKey] = history.facts[factKey] or Join(now, from, gap)
+		end
+	end
+	local ranks, order = {}, {}
+	for _, line in ipairs(members) do
+		local name, level, rank, prof1, prof2 = MemberParts(line)
+		local known = before[name]
+		if known and level > known.level and known.level > 0 then
+			Fact("niveau", name, level, known.level)
+		end
+		-- Métiers absents de toute la liste précédente : pas encore donnés par le jeu, rien à comparer.
+		if known and anyProfession then
+			for _, profession in ipairs({ prof1, prof2 }) do
+				if profession ~= "" and profession ~= known.prof1 and profession ~= known.prof2 then
+					Fact("metier", name, profession)
+				end
+			end
+		end
+		if level > 0 then
+			if not ranks[rank] then
+				ranks[rank] = { 0, 0 }
+				order[#order + 1] = rank
+			end
+			ranks[rank][1], ranks[rank][2] = ranks[rank][1] + level, ranks[rank][2] + 1
+		end
+	end
+	local parts = { tostring(now) }
+	for _, rank in ipairs(order) do
+		parts[#parts + 1] = Join(rank, ranks[rank][1], ranks[rank][2])
+	end
+	local today, oldestDay = date("%Y-%m-%d", now), date("%Y-%m-%d", now - DAYS_KEEP)
+	for _, history in ipairs(histories) do
+		if #order > 0 then
+			history.days[today] = table.concat(parts, "~")
+		end
+		for day in pairs(history.days) do
+			if day < oldestDay then
+				history.days[day] = nil
+			end
+		end
+		for factKey, line in pairs(history.facts) do
+			if StampOf(line) < now - FACTS_KEEP then
+				history.facts[factKey] = nil
+			end
+		end
+	end
+end
+
+-- Pour la vue « Guilde » : guildes relevées { [clé] = { entry, history } } (celles du fichier de
+-- compte, ou du personnage si le partage est refusé), et clé de la guilde du personnage joué.
+function ns.GuildRecords()
+	local list = {}
+	local root = IsSharing() and PolypodeHistoireData or PolypodeHistoireChar
+	for key, entry in pairs(root and root.guildChronicle or {}) do
+		if type(entry) == "table" and entry.members then
+			list[key] = { entry = entry, history = root.guildHistory and root.guildHistory[key] or {} }
+		end
+	end
+	return list
+end
+
+function ns.CurrentGuildKey()
+	local name, realm = CurrentGuild()
+	return name and GuildKey(name, realm)
+end
+
 -- Lit tout et le range dans le relevé de la guilde ; verbose : résumé dans la discussion.
 local function Collect(verbose)
 	local name, realm, rankName = CurrentGuild()
@@ -254,11 +408,11 @@ local function Collect(verbose)
 		return
 	end
 	local now = GetServerTime()
-	local all = PolypodeHistoireData.guildChronicle or {}
-	PolypodeHistoireData.guildChronicle = all
+	local all = ChronicleStore()
 	local key = GuildKey(name, realm)
 	local entry = all[key] or {}
 	all[key] = entry
+	local previousAt = entry.at
 	entry.name, entry.realm, entry.game = name, realm, IS_RETAIL and "retail" or "forever"
 	entry.at, entry.by, entry.rank = now, ns.CharKey and ns.CharKey() or nil, Text(rankName)
 	-- Une rubrique vide à la lecture (données pas encore arrivées) ne remplace pas la précédente.
@@ -270,6 +424,9 @@ local function Collect(verbose)
 	ReadNews(entry.news, now)
 	entry.calendar = ReadCalendar()
 	local members = ReadMembers()
+	if #members > 0 then
+		NoteHistory(key, entry.members, previousAt, members, now)
+	end
 	if #members > 0 or not entry.members then
 		entry.members = members
 	end
@@ -296,6 +453,9 @@ local function Collect(verbose)
 		if motd ~= entry.motd then
 			entry.motd, entry.motdAt = motd, now
 		end
+	end
+	if ns.RefreshGuild then
+		ns.RefreshGuild()
 	end
 	if verbose then
 		local newsCount = 0
@@ -330,7 +490,7 @@ end
 
 local reading = false
 local function Read(verbose)
-	if reading or not IsSharing() or not CurrentGuild() then
+	if reading or not CurrentGuild() then
 		return
 	end
 	if InCombat() then
@@ -361,16 +521,27 @@ local function SetSharing(on)
 		return
 	end
 	PolypodeHistoireDB.shareGuild = on
+	PolypodeHistoireChar = PolypodeHistoireChar or {}
 	if on then
+		PolypodeHistoireChar.guildChronicle = nil
+		MergeHistory()
 		Say(L["partage des événements de guilde activé."], 0.4, 1, 0.4)
-		Read(true)
 	else
-		-- Plus rien n'est envoyé : relevés effacés du fichier.
+		-- Plus rien n'est envoyé : relevés retirés du fichier de compte (envoyé au site) ; celui de la
+		-- guilde du personnage joué est gardé dans son propre fichier, pour la vue « Guilde ».
 		if PolypodeHistoireData then
-			PolypodeHistoireData.guildChronicle = nil
+			local key = ns.CurrentGuildKey()
+			local entry = key and PolypodeHistoireData.guildChronicle and PolypodeHistoireData.guildChronicle[key]
+			PolypodeHistoireChar.guildChronicle = entry and { [key] = entry } or nil
+			local history = key and PolypodeHistoireData.guildHistory and PolypodeHistoireData.guildHistory[key]
+			if history then
+				MergeInto(History(PolypodeHistoireChar, key), history)
+			end
+			PolypodeHistoireData.guildChronicle, PolypodeHistoireData.guildHistory = nil, nil
 		end
-		Say(L["partage des événements de guilde désactivé ; relevés effacés."], 1, 0.82, 0)
+		Say(L["partage des événements de guilde désactivé : relevés gardés sur ce PC, plus rien n'est envoyé au site."], 1, 0.82, 0)
 	end
+	Read(on)
 end
 
 function ns.GuildCommand(args)
@@ -390,10 +561,6 @@ function ns.GuildCommand(args)
 		Say(L["pas dans une guilde."])
 		return
 	end
-	if not IsSharing() then
-		Say(L["partage des événements de guilde désactivé : /poly guilde partage pour l'activer."])
-		return
-	end
 	Say(L["lecture des données de guilde (%d s)..."]:format(WAIT))
 	Read(true)
 end
@@ -406,7 +573,7 @@ end
 --   runs = { [début~instance] = "début~dernier boss~instance~difficulté~genre~état~boss tués~boss~
 --            joueurs du groupe~membre1,membre2,..." } ; état « fin » (donjon ou raid terminé, clé M+)
 --            ou « partiel » ; membres au nom de la liste des membres ; oubliées après RUN_KEEP.
--- Rien n'est noté sans boss tué ni sans le partage de guilde.
+-- Rien n'est noté sans boss tué.
 local RUN_MIN_MEMBERS = 2
 local RUN_KEEP = 40 * 86400
 
@@ -416,7 +583,7 @@ end
 
 -- Membres de la guilde présents dans le groupe ajoutés à set ({ [nom de la liste des membres] = true }).
 function ns.GuildRunCollect(set)
-	if not (IsSharing() and CurrentGuild() and IsInGroup and IsInGroup()) then
+	if not (CurrentGuild() and IsInGroup and IsInGroup()) then
 		return
 	end
 	local byGuid = {}
@@ -456,7 +623,7 @@ end
 -- Ligne de la sortie run = { key, start, last, name, difficulty, kind, done, killed, total, members }
 -- (members : set gardé par Journal.lua avec la visite), si assez de membres et au moins un boss.
 function ns.NoteGuildRun(run)
-	if not (IsSharing() and PolypodeHistoireData) or (run.killed or 0) == 0 then
+	if not PolypodeHistoireData or (run.killed or 0) == 0 then
 		return
 	end
 	local name, realm = CurrentGuild()
@@ -473,8 +640,7 @@ function ns.NoteGuildRun(run)
 	end
 	table.sort(list)
 	run.size = math.max(run.size or 0, GetNumGroupMembers())
-	local all = PolypodeHistoireData.guildChronicle or {}
-	PolypodeHistoireData.guildChronicle = all
+	local all = ChronicleStore()
 	local key = GuildKey(name, realm)
 	-- Relevé pas encore lu (Collect) : créé sans heure de lecture, complété par Collect.
 	local entry = all[key] or { name = name, realm = realm, game = IS_RETAIL and "retail" or "forever" }
@@ -496,9 +662,7 @@ events:RegisterEvent("PLAYER_LOGOUT")
 events:SetScript("OnEvent", function(_, event, isLogin, isReload)
 	if event == "PLAYER_LOGOUT" then
 		-- Dernière lecture sans nouvelle demande (données déjà reçues).
-		if IsSharing() then
-			pcall(Collect, false)
-		end
+		pcall(Collect, false)
 	elseif isLogin or isReload then
 		if PolypodeHistoireData then
 			PolypodeHistoireData.guildTest = nil -- rapport des essais 1.29.x, plus utilisé
@@ -506,6 +670,7 @@ events:SetScript("OnEvent", function(_, event, isLogin, isReload)
 		if PolypodeHistoireDB then
 			PolypodeHistoireDB.shareGuildNotified = nil -- avertissement de la 1.31.0, retiré en 1.31.1
 		end
+		MergeHistory()
 		C_Timer.After(FIRST_DELAY, function()
 			Read(false)
 		end)
@@ -540,7 +705,8 @@ local function BuildOptions()
 	local tooltip = L["Chronique de guilde du site Histoire : arrivées, départs, grades, nouvelles de guilde, "
 		.. "calendrier, message du jour, sorties en donjon et raid, niveaux et métiers des membres, visibles des "
 		.. "seuls joueurs qui ont un "
-		.. "personnage dans la guilde. Décochée : rien n'est relevé et les relevés sont effacés."]
+		.. "personnage dans la guilde. Décochée : rien n'est envoyé au site ; les relevés restent sur ce PC, pour la "
+		.. "vue « Guilde » de la fenêtre Histoire."]
 	Settings.CreateCheckbox(category, setting, tooltip)
 	ns.optionsPopup = { key = "Polypode_Histoire", title = L["Polypode Histoire"], category = category,
 		items = { { kind = "check", setting = setting, tooltip = tooltip } } }

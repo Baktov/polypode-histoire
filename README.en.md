@@ -176,6 +176,29 @@ noted. Before the first pull:
 Bosses killed during the visit still count, even if the addon is updated after the first boss (after
 a `/reload` in the dungeon).
 
+### Guild
+
+**Guild** button (right of Stats): your guild in the game, like on the Histoire site, on Retail and WoW
+Forever. Four pages:
+
+- **Chronicle**: message of the day, upcoming calendar events, then day by day the joins, departures,
+  promotions, guild news, dungeon and raid runs, members' levels and professions. A time starting with
+  "~" is approximate; no time: only the day is known.
+- **Members**: name, level, race, rank, professions (WoW Forever: also lockpicking and Legacy, known only
+  for your own characters). Click a title to sort; hover a member for details.
+- **Timeline**: the same events on an axis, by day, week, month or all; click an icon: that day in the
+  chronicle; click a day: zoom in on it.
+- **Charts**: average level (gold, left scale) and number of members (blue, right scale) over the days,
+  breakdown by level, class and race; rank chips, all checked at first, to choose who counts.
+
+The guild shown is the one of the character you are playing. If your characters are in several guilds,
+click its name, at the top right, to choose another one.
+
+The view only shows what your own characters have read (the site merges the readings of every member).
+Levels, professions and charts start with the first reading and fill in over the days on which one of your
+characters in the guild is online (two years of charts and 90 days of changes are kept). It also works if
+you refuse sharing: everything then stays on this PC.
+
 ### Guild chronicle (`/poly guilde`)
 
 The Histoire site can show a **chronicle of your guild** (joins, departures, invitations, promotions
@@ -185,11 +208,12 @@ readings of every member who shares, merged without duplicates.
 
 - Sharing is **on by default**, without any message. To stop sharing: uncheck **"Share my
   guild's events"** in Options, AddOns, Polypode, History (also with a **right-click on the History
-  button**), or `/poly guilde partage` (alias `/poly guild share`), which toggles it. Unchecking erases
-  the readings from the file.
-- With sharing on, the addon reads what the game shows to any member (member log, news, calendar,
+  button**), or `/poly guilde partage` (alias `/poly guild share`), which toggles it. Unchecking removes
+  the readings from the file sent to the site; they stay on this PC, in the character's own file, for
+  the **Guild** view (1.39.0).
+- The addon reads what the game shows to any member (member log, news, calendar,
   message of the day, member list with race and professions, without notes), 15 seconds after login
-  then every 15 minutes. The readings go to the site with the journal.
+  then every 15 minutes. With sharing on, the readings go to the site with the journal.
 - **Guild runs** (1.34.0): when a character does a dungeon or a raid with at least one other member
   of its guild, the addon notes the instance, the difficulty, the start time and the last boss time,
   the bosses killed, the end (dungeon or raid completed, M+ key) or a partial run, the group size and

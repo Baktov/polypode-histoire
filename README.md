@@ -188,6 +188,30 @@ lancer le premier combat :
 Les boss tués pendant la visite restent comptés, même si l'addon est mis à jour après le premier boss
 (après un `/reload` dans le donjon).
 
+### Guilde
+
+Bouton **Guilde** (à droite de Stats) : votre guilde dans le jeu, comme sur le site Histoire, sur Retail
+et WoW Forever. Quatre pages :
+
+- **Chronique** : message du jour, sorties à venir du calendrier, puis jour par jour les arrivées, départs,
+  promotions, nouvelles de guilde, sorties en donjon et raid, niveaux et métiers des membres. Heure
+  précédée de « ~ » : approchée ; sans heure : seul le jour est connu.
+- **Membres** : nom, niveau, race, grade, métiers (WoW Forever : aussi crochetage et Héritage, connus
+  seulement pour vos personnages). Clic sur un titre : trier ; survol d'un membre : détail.
+- **Frise** : les mêmes événements sur un axe, par jour, semaine, mois ou en entier ; clic sur une icône :
+  ce jour dans la chronique ; clic sur un jour : l'agrandir.
+- **Graphiques** : niveau moyen (doré, échelle à gauche) et nombre de membres (bleu, à droite) au fil des
+  jours, répartition des niveaux, des classes et des races ; pastilles de grades, toutes cochées au
+  départ, pour choisir qui compte.
+
+La guilde montrée est celle du personnage connecté. Si vos personnages en ont plusieurs, un clic sur son
+nom, en haut à droite, permet d'en choisir une autre.
+
+La vue ne montre que ce que vos propres personnages ont relevé (le site, lui, réunit les relevés de tous
+les membres). Niveaux, métiers et courbes commencent au premier relevé et se remplissent au fil des jours
+où l'un de vos personnages de la guilde est connecté (deux ans de courbes et 90 jours de changements
+gardés). Elle marche aussi si vous refusez le partage : tout reste alors sur ce PC.
+
 ### Chronique de guilde (`/poly guilde`)
 
 Le site Histoire peut montrer une **chronique de votre guilde** (arrivées, départs, invitations,
@@ -198,10 +222,11 @@ dans la guilde**. Elle est faite des relevés de tous les membres qui partagent,
 - Le partage est **actif par défaut**, sans message. Pour ne pas partager :
   décocher **« Partager les événements de ma guilde »** dans Options, AddOns, Polypode, Histoire
   (aussi au **clic droit sur le bouton Histoire**), ou `/poly guilde partage` (alias
-  `/poly guild share`), qui bascule. Décocher efface les relevés du fichier.
-- Partage actif, l'addon relève ce que le jeu montre à tout membre (journal des membres, nouvelles,
+  `/poly guild share`), qui bascule. Décocher retire les relevés du fichier envoyé
+  au site ; ils restent sur ce PC, dans celui du personnage, pour la vue **Guilde** (1.39.0).
+- L'addon relève ce que le jeu montre à tout membre (journal des membres, nouvelles,
   calendrier, message du jour, liste des membres avec race et métiers, sans les notes), 15 secondes
-  après la connexion puis toutes les 15 minutes. Les relevés partent au site avec le journal.
+  après la connexion puis toutes les 15 minutes. Partage actif, les relevés partent au site avec le journal.
 - **Sorties de guilde** (1.34.0) : quand un personnage fait un donjon ou un raid avec au moins un autre
   membre de sa guilde, l'addon note l'instance, la difficulté, l'heure du début et du dernier boss,
   les boss tués, la fin (donjon ou raid terminé, clé M+) ou une sortie partielle, le nombre de joueurs
@@ -296,6 +321,7 @@ other language).*
 
 ## Version
 
+`1.39.0` : bouton **Guilde** : chronique, membres, frise et graphiques de la guilde dans le jeu (Retail et WoW Forever), choix de la guilde si vos personnages en ont plusieurs ; relevé quotidien des niveaux et du nombre de membres par grade ; partage refusé : relevés gardés sur ce PC au lieu d'être effacés, rien n'est envoyé.
 `1.38.0` : WoW Forever : **crochetage** : paliers de 75 points notés au journal (filtre « Métiers ») ; crochetage, Défense et compétences d'arme du personnage joué envoyés au site avec la chronique de guilde.
 
 `1.37.0` : garde la **liste d'addons** confiée par Polypode Profil (« Envoyer au site Histoire », essai réservé pour l'instant au développeur), envoyée au site Histoire avec le journal (`addonShares`, dernière liste de chaque personnage).

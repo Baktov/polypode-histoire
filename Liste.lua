@@ -173,7 +173,7 @@ local function Apply(row, item, handlers)
 	end
 
 	-- Événement : heure, icône du type (connexions : point sur le fil), texte.
-	row.time:SetText("|cff999999" .. date("%H:%M", item.time) .. "|r")
+	row.time:SetText("|cff999999" .. (item.timeText or date("%H:%M", item.time)) .. "|r") -- timeText : vue Guilde
 	local quiet = item.kind == "in" or item.kind == "out"
 	row.dot:SetShown(quiet)
 	row.icon:SetShown(not quiet)

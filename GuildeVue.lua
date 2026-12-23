@@ -1,0 +1,1475 @@
+-- Polypode Histoire: GuildeVue — vue « Guilde » de la fenêtre : chronique, membres, frise, graphiques
+
+local _, ns = ...
+local P = Polypode
+local Font = P.Font or function(name) return name end -- police du thème Polypode (Polypode 2.36)
+local L = ns.L
+local H, F = ns.H, ns.F -- outils de Histoire.lua et de Frise.lua (chargés avant ce fichier)
+
+-- VUE « Guilde » (1.39.0) : les onglets de guilde du site Histoire, dans le jeu, d'après les relevés
+-- de Guilde.lua (ns.GuildRecords : ceux des personnages de ce PC, jamais ceux des autres joueurs).
+-- Guilde montrée : celle du personnage joué ; bouton à son nom en haut à droite pour en choisir une
+-- autre s'il y en a plusieurs (choix de la session). Quatre pages :
+--   Chronique : message du jour, à venir (calendrier), puis les faits jour par jour (Liste.lua) ;
+--   Membres : liste triable (clic sur un titre de colonne) ;
+--   Frise : les faits sur un axe, échelles et poids du site (guildfacts.js) ;
+--   Graphiques : grades à cocher, niveau moyen et nombre de membres au fil des jours, répartitions.
+-- Fait = { kind, day, time, stamp, timeText, note, text, icon, weight } ; stamp faux : seul le jour est
+-- connu. Au contraire du site, la courbe compte les membres et les grades réels de chaque jour.
+
+local CLUSTER_PX, LABEL_PX, ICON, ROW_H = 30, 100, 22, 42
+local MIN_WEIGHT = { jour = 1, semaine = 1, mois = 3, tous = 6 }
+local TOOLTIP_MAX = 12
+local GOLD, BLUE = { 1, 0.82, 0.2 }, { 0.4, 0.7, 1 }
+local MAX_LEVEL = H.IS_RETAIL and 90 or 60
+local LOCKPICKING, DEFENSE = "633", "95"
+local ICONS = {
+	membre = "inv_shirt_guildtabard_01", calendrier = "inv_misc_note_06", hautfait = "achievement_general",
+	niveau = "achievement_level_80", metier = "trade_blacksmithing", objet = "inv_misc_bag_10",
+	party = "achievement_dungeon_gloryofthehero", raid = "achievement_boss_ragnaros",
+}
+
+local panel, tabs, pages, guildButton, emptyText
+local chosen -- clé de la guilde choisie au menu (nil : celle du personnage joué)
+local current -- modèle affiché (BuildModel)
+local currentTab = "chronique"
+local closed = {} -- [clé] = true / false : replis de la chronique (session)
+local offRanks = {} -- [grade] = true : grades décochés des graphiques (session)
+local sortKey, sortDown = "level", true
+local friseState = { scale = "semaine" }
+local Render -- redessine la page affichée
+
+local function Strip(name)
+	return (name:gsub("%-.*$", ""))
+end
+
+local function Mix(count, total)
+	return total > 0 and math.floor(count / total * 100 + 0.5) or 0
+end
+
+-- MODÈLE ------------------------------------------------------------------------------------------
+
+local function ReadMembers(entry)
+	local members, classes = {}, {}
+	for _, line in ipairs(entry.members or {}) do
+		local name, race, class, level, rank, index, prof1, prof2 = strsplit("~", line)
+		local member = { full = name, name = Strip(name), race = race or "", class = class or "",
+			level = tonumber(level) or 0, rank = rank or "", rankIndex = tonumber(index) or 99 }
+		local professions = {}
+		for _, profession in ipairs({ prof1 or "", prof2 or "" }) do
+			if profession ~= "" then
+				professions[#professions + 1] = profession
+			end
+		end
+		member.professions = table.concat(professions, ", ")
+		member.legacy = entry.legacy and entry.legacy[name]
+		for _, skill in ipairs(entry.skills and entry.skills[name] or {}) do
+			local id, value, max, label = strsplit("~", skill)
+			member.skills = member.skills or {}
+			table.insert(member.skills, { id = id, value = tonumber(value) or 0, max = max or "", label = label or "" })
+			if id == LOCKPICKING then
+				member.lockpicking = tonumber(value)
+			end
+		end
+		members[#members + 1] = member
+		classes[member.full], classes[member.name] = member.class, member.class
+	end
+	return members, classes
+end
+
+local function ClassText(text, class)
+	local color = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+	return color and color.WrapTextInColorCode and color:WrapTextInColorCode(text) or text
+end
+
+-- Faits de la guilde : { faits passés, du plus ancien au plus récent }, { à venir }.
+local function ReadFacts(entry, history, classes)
+	local facts, upcoming = {}, {}
+	local today = ns.DayOf(GetServerTime())
+	local function Who(name, fallback)
+		if not name or name == "" then
+			return fallback or L["Un membre"]
+		end
+		return ClassText(Strip(name), classes[name] or classes[Strip(name)])
+	end
+	-- gap : précision de l'heure en secondes ; nil : seul le jour est connu.
+	local function Add(kind, day, time, gap, text, icon, weight)
+		local timeText, note = "", nil
+		if gap and gap < 60 then
+			timeText = date("%H:%M", time)
+		elseif gap and gap <= 86400 then
+			timeText = "~" .. L["%d h"]:format(tonumber(date("%H", time)))
+			note = L["Heure approchée."]
+		elseif gap then
+			note = L["Date approchée."]
+		end
+		facts[#facts + 1] = { kind = kind, day = day, time = time, stamp = gap ~= nil and gap <= 86400,
+			timeText = timeText, note = note, text = text, icon = icon, weight = weight }
+	end
+	-- Journal des membres : temps écoulé à la lecture ; à l'heure près sur un mois, au mois près au-delà.
+	local at = tonumber(entry.at) or GetServerTime()
+	for _, line in ipairs(entry.log or {}) do
+		local y, m, d, h, kind, p1, p2, rank = strsplit("~", line)
+		y, m, d, h = tonumber(y) or 0, tonumber(m) or 0, tonumber(d) or 0, tonumber(h) or 0
+		local time = at - ((y * 365 + m * 30 + d) * 24 + h) * 3600
+		local text
+		if kind == "join" then
+			text = L["%s rejoint la guilde"]:format(Who(p1))
+		elseif kind == "quit" then
+			text = L["%s quitte la guilde"]:format(Who(p1))
+		elseif kind == "invite" then
+			text = L["%s invite %s"]:format(Who(p1), Who(p2))
+		elseif kind == "remove" then
+			text = L["%s renvoie %s"]:format(Who(p1), Who(p2))
+		elseif kind == "promote" then
+			text = L["%s promeut %s au grade %s"]:format(Who(p1), Who(p2), rank or "")
+		elseif kind == "demote" then
+			text = L["%s rétrograde %s au grade %s"]:format(Who(p1), Who(p2), rank or "")
+		end
+		if text then
+			Add("membre", ns.DayOf(time), time, (y > 0 or m > 0) and 30 * 86400 or 3600, text, ICONS.membre,
+				kind == "invite" and 3 or 6)
+		end
+	end
+	for _, line in pairs(entry.news or {}) do
+		local day, kind, who, _, what = strsplit("~", line)
+		kind, what = tonumber(kind), what or ""
+		local member, text = Who(who, L["La guilde"]), nil
+		if kind == 0 then
+			text = L["Haut fait de guilde : %s"]:format(what)
+		elseif kind == 1 then
+			text = L["%s obtient le haut fait %s"]:format(member, what)
+		elseif kind == 2 then
+			text = L["%s vainc %s"]:format(member, what)
+		elseif kind == 3 then
+			text = L["%s obtient %s"]:format(member, what)
+		elseif kind == 4 then
+			text = L["%s fabrique %s"]:format(member, what)
+		elseif kind == 5 then
+			text = L["%s achète %s"]:format(member, what)
+		elseif kind == 6 then
+			text = L["Niveau de guilde : %s"]:format(what)
+		elseif kind == 7 then
+			text = L["Création de la guilde"]
+		elseif kind == 8 then
+			text = L["%s obtient l'objet légendaire %s"]:format(member, what)
+		elseif kind == 9 then
+			text = L["Événement de guilde : %s"]:format(what)
+		end
+		if text and day:match("^%d%d%d%d%-%d%d%-%d%d$") then
+			Add("nouvelle", day, F.DayStart(day) + 43200, nil, text, kind == 2 and ICONS.raid
+				or kind <= 1 and ICONS.hautfait or ICONS.objet, (kind == 0 or kind == 2) and 6 or 3)
+		end
+	end
+	for _, line in pairs(entry.runs or {}) do
+		local start, last, name, difficulty, kind, state, killed, total, size, list = strsplit("~", line)
+		start, last = tonumber(start), tonumber(last)
+		if start then
+			local names = {}
+			for member in (list or ""):gmatch("[^,]+") do
+				names[#names + 1] = Who(member)
+			end
+			local done, raid = state == "fin", kind == "raid"
+			local place = name .. ((difficulty or "") ~= "" and " (" .. difficulty .. ")" or "")
+			local text = (done and (raid and L["%s terminent le raid %s en guilde"] or L["%s terminent le donjon %s en guilde"])
+				or raid and L["%s font une partie du raid %s en guilde"] or L["%s font une partie du donjon %s en guilde"])
+				:format(table.concat(names, ", "), place)
+			local details = {}
+			if not done and (tonumber(killed) or 0) > 0 then
+				details[1] = L["%s boss"]:format(killed .. ((tonumber(total) or 0) > 0 and "/" .. total or ""))
+			end
+			if last and last > start then
+				details[#details + 1] = H.DurationText(last - start)
+			end
+			local others = (tonumber(size) or 0) - #names
+			if others > 0 then
+				details[#details + 1] = L["+%d hors guilde"]:format(others)
+			end
+			if #details > 0 then
+				text = text .. " (" .. table.concat(details, ", ") .. ")"
+			end
+			Add("sortie", ns.DayOf(start), start, 0, text, raid and ICONS.raid or ICONS.party, done and 9 or 6)
+		end
+	end
+	-- Changements relevés par l'addon ; plusieurs niveaux d'un membre le même jour : une seule ligne.
+	local levels = {}
+	for key, line in pairs(history.facts or {}) do
+		local kind, name, what = strsplit("~", key)
+		local time, from, gap = strsplit("~", line)
+		time, gap = tonumber(time), math.max(60, tonumber(gap) or 0)
+		if time and kind == "metier" then
+			Add("metier", ns.DayOf(time), time, gap, L["%s apprend %s"]:format(Who(name), what), ICONS.metier, 3)
+		elseif time and kind == "niveau" then
+			local day, level = ns.DayOf(time), tonumber(what) or 0
+			from = tonumber(from) or level - 1
+			local known = levels[day .. name]
+			if not known then
+				levels[day .. name] = { name = name, day = day, time = time, gap = gap, level = level, from = from }
+			else
+				known.from = math.min(known.from, from)
+				if level > known.level then
+					known.level, known.time, known.gap = level, time, gap
+				end
+			end
+		end
+	end
+	for _, up in pairs(levels) do
+		Add("niveau", up.day, up.time, up.gap, L["%s passe au niveau %d (depuis %d)"]:format(Who(up.name), up.level,
+			up.from), ICONS.niveau, 3)
+	end
+	for _, line in ipairs(entry.calendar or {}) do
+		local _, when, _, _, title = strsplit("~", line)
+		local day = when and when:sub(1, 10)
+		if day and day:match("^%d%d%d%d%-%d%d%-%d%d$") and day >= today then
+			local hour = tonumber(when:sub(12, 13)) or 0
+			upcoming[#upcoming + 1] = { kind = "calendrier", day = day, timeText = when:sub(12, 16), stamp = true,
+				time = F.DayStart(day) + hour * 3600 + (tonumber(when:sub(15, 16)) or 0) * 60,
+				text = L["« %s »"]:format(title or ""), icon = ICONS.calendrier, weight = 3 }
+		end
+	end
+	local function Older(a, b)
+		if a.time ~= b.time then
+			return a.time < b.time
+		end
+		return a.text < b.text
+	end
+	table.sort(facts, Older)
+	table.sort(upcoming, Older)
+	return facts, upcoming
+end
+
+-- Jours de l'historique : { { day, ranks = { [grade] = { somme, nombre } } } }, du plus ancien au plus récent.
+local function ReadDays(history)
+	local days = {}
+	for day, line in pairs(history.days or {}) do
+		local parts, ranks = { strsplit("~", line) }, {}
+		for i = 2, #parts - 2, 3 do
+			ranks[parts[i]] = { tonumber(parts[i + 1]) or 0, tonumber(parts[i + 2]) or 0 }
+		end
+		days[#days + 1] = { day = day, ranks = ranks }
+	end
+	table.sort(days, function(a, b)
+		return a.day < b.day
+	end)
+	return days
+end
+
+-- Grades du plus haut au plus bas ; les anciens noms, vus seulement dans l'historique, à la fin.
+local function RankList(members, days)
+	local ranks, seen = {}, {}
+	for _, member in ipairs(members) do
+		if not seen[member.rank] then
+			seen[member.rank] = { name = member.rank, index = member.rankIndex }
+			ranks[#ranks + 1] = seen[member.rank]
+		end
+	end
+	for _, day in ipairs(days) do
+		for name in pairs(day.ranks) do
+			if not seen[name] then
+				seen[name] = { name = name, index = 100, old = true }
+				ranks[#ranks + 1] = seen[name]
+			end
+		end
+	end
+	table.sort(ranks, function(a, b)
+		if a.index ~= b.index then
+			return a.index < b.index
+		end
+		return a.name < b.name
+	end)
+	return ranks
+end
+
+-- Guilde affichée : la choisie, sinon celle du personnage joué (même pas encore relevée), sinon le
+-- relevé le plus récent.
+local function BuildModel()
+	local records = ns.GuildRecords()
+	local mine = ns.CurrentGuildKey()
+	local key = chosen and records[chosen] and chosen or mine
+	if not key then
+		for other, record in pairs(records) do
+			if not key or (tonumber(record.entry.at) or 0) > (tonumber(records[key].entry.at) or 0) then
+				key = other
+			end
+		end
+	end
+	local others = 0
+	for other in pairs(records) do
+		others = others + (other ~= key and 1 or 0)
+	end
+	local model = { key = key, mine = mine, records = records, several = others > 0 }
+	local record = key and records[key]
+	if record and #record.entry.members > 0 then
+		local entry = record.entry
+		model.entry = entry
+		model.members, model.classes = ReadMembers(entry)
+		model.facts, model.upcoming = ReadFacts(entry, record.history, model.classes)
+		model.days = ReadDays(record.history)
+		model.ranks = RankList(model.members, model.days)
+	end
+	return model
+end
+
+-- OUTILS D'AFFICHAGE ------------------------------------------------------------------------------
+
+-- Éléments recyclés : Pool(création) → { Acquire(), Release() }.
+local function Pool(create)
+	local items, used = {}, 0
+	return {
+		Acquire = function()
+			used = used + 1
+			items[used] = items[used] or create()
+			items[used]:Show()
+			return items[used]
+		end,
+		Release = function()
+			for _, item in ipairs(items) do
+				item:Hide()
+			end
+			used = 0
+		end,
+	}
+end
+
+local function TextPool(parent, font)
+	return Pool(function()
+		local text = parent:CreateFontString(nil, "OVERLAY", Font(font))
+		text:SetWordWrap(false)
+		return text
+	end)
+end
+
+local function DayLabel(day)
+	local _, m, d = F.DayParts(day)
+	return L["%s %d %s"]:format(H.WEEKDAYS[F.Weekday(day) + 1], d, H.MONTHS_IN_TEXT[m])
+end
+
+local function DateText(day)
+	return date(L["%d/%m/%Y"], F.DayStart(day) + 43200)
+end
+
+-- CHRONIQUE ---------------------------------------------------------------------------------------
+
+local function IsOpen(key)
+	return not closed[key]
+end
+
+local function ChronicleItems()
+	local items = {}
+	local function AddDays(list, prefix)
+		local i = 1
+		while i <= #list do
+			local day, count = list[i].day, 0
+			while list[i + count] and list[i + count].day == day do
+				count = count + 1
+			end
+			-- key : le numéro du jour y est lu par Liste.lua (caractères 9 et 10).
+			local key = day .. prefix
+			items[#items + 1] = { header = 3, key = key, label = DayLabel(day), count = count }
+			if IsOpen(key) then
+				for j = i, i + count - 1 do
+					items[#items + 1] = list[j]
+				end
+			end
+			i = i + count
+		end
+	end
+	if #current.upcoming > 0 then
+		items[1] = { header = 2, key = "avenir", label = L["À venir"], count = #current.upcoming }
+		if IsOpen("avenir") then
+			AddDays(current.upcoming, "+")
+		end
+	end
+	-- Faits du plus récent au plus ancien, par mois.
+	local months, order = {}, {}
+	for i = #current.facts, 1, -1 do
+		local fact = current.facts[i]
+		local month = fact.day:sub(1, 7)
+		if not months[month] then
+			months[month] = {}
+			order[#order + 1] = month
+		end
+		table.insert(months[month], fact)
+	end
+	table.sort(order, function(a, b)
+		return a > b
+	end)
+	for _, month in ipairs(order) do
+		local list = months[month]
+		-- Un fait au jour seul (midi) reste dans son jour : l'ordre des heures suit celui des jours.
+		table.sort(list, function(a, b)
+			if a.day ~= b.day then
+				return a.day > b.day
+			elseif a.time ~= b.time then
+				return a.time > b.time
+			end
+			return a.text < b.text
+		end)
+		items[#items + 1] = { header = 2, key = month, count = #list,
+			label = H.MONTHS[tonumber(month:sub(6, 7))] .. " " .. month:sub(1, 4) }
+		if IsOpen(month) then
+			AddDays(list, "")
+		end
+	end
+	return items
+end
+
+local function BuildChronicle(page)
+	local motd = CreateFrame("Frame", nil, page)
+	motd:SetPoint("TOPLEFT", 8, 0)
+	motd:SetPoint("TOPRIGHT", -8, 0)
+	motd:SetHeight(28)
+	motd.text = motd:CreateFontString(nil, "OVERLAY", Font("GameFontHighlightSmall"))
+	motd.text:SetAllPoints()
+	motd.text:SetJustifyH("LEFT")
+	motd.text:SetJustifyV("MIDDLE")
+	motd.text:SetMaxLines(2)
+	motd:EnableMouse(true)
+	motd:SetScript("OnEnter", function(self)
+		local entry = current and current.entry
+		if entry and (entry.motd or "") ~= "" then
+			GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+			GameTooltip:AddLine(L["Message du jour"])
+			GameTooltip:AddLine(entry.motd, 1, 1, 1, true)
+			if entry.motdAt then
+				GameTooltip:AddLine(L["Vu la première fois le %s."]:format(DateText(ns.DayOf(entry.motdAt))), 0.7, 0.7, 0.7)
+			end
+			H.ShowTooltip()
+		end
+	end)
+	motd:SetScript("OnLeave", GameTooltip_Hide)
+	page.list = ns.BuildList(page, {
+		onClick = function(item, button)
+			if item.header and button == "LeftButton" then
+				closed[item.key] = IsOpen(item.key) or nil
+				Render()
+			end
+		end,
+		tooltip = function(item)
+			if item.header then
+				return nil
+			end
+			local lines = { DayLabel(item.day) .. (item.timeText ~= "" and " · " .. item.timeText or ""), item.text }
+			lines[3] = item.note
+			return lines
+		end,
+		showTooltip = H.ShowTooltip,
+		isOpen = IsOpen,
+		eventText = function(item)
+			return item.text
+		end,
+		setIcon = function(texture, item)
+			H.SetIcon(texture, item.icon)
+		end,
+		countText = function(n)
+			return L["%d événement(s)"]:format(n)
+		end,
+	}, 32)
+	page.list.emptyText:SetText(L["Aucun événement de guilde relevé pour l'instant."])
+	function page.Render()
+		local text = current.entry.motd or ""
+		motd.text:SetText(text ~= "" and "|cffffd100" .. L["Message du jour"] .. "|r · " .. text or "")
+		page.list.SetItems(ChronicleItems())
+	end
+end
+
+-- Clic sur la frise : le jour, déplié et amené en haut de la chronique.
+local function OpenDay(fact)
+	local key = fact.day
+	if fact.kind == "calendrier" then
+		key = key .. "+"
+		closed.avenir = nil
+	else
+		closed[key:sub(1, 7)] = nil
+	end
+	closed[key] = nil
+	currentTab = "chronique"
+	pages.chronique.list.ScrollToKey(key)
+	Render()
+end
+
+-- MEMBRES -----------------------------------------------------------------------------------------
+
+-- Colonnes : largeur fixe (width) ou part de la place restante (flex).
+local COLUMNS = {
+	{ key = "name", label = L["Nom"], flex = 1.2 },
+	{ key = "level", label = L["Niv."], width = 40 },
+	{ key = "race", label = L["Race"], flex = 1 },
+	{ key = "rank", label = L["Grade"], flex = 1 },
+	{ key = "professions", label = L["Métiers"], flex = 1.6 },
+}
+if not H.IS_RETAIL then
+	COLUMNS[#COLUMNS + 1] = { key = "lockpicking", label = L["Croch."], width = 50 }
+	COLUMNS[#COLUMNS + 1] = { key = "legacy", label = L["Héritage"], width = 60 }
+end
+
+local function SortedMembers()
+	local list = {}
+	for i, member in ipairs(current.members) do
+		list[i] = member
+	end
+	local field = sortKey == "rank" and "rankIndex" or sortKey
+	table.sort(list, function(a, b)
+		local va, vb = a[field], b[field]
+		-- Valeur absente ou vide : toujours en bas.
+		local emptyA, emptyB = va == nil or va == "", vb == nil or vb == ""
+		if emptyA ~= emptyB then
+			return emptyB
+		end
+		if not emptyA and va ~= vb then
+			if sortDown then
+				return va > vb
+			end
+			return va < vb
+		end
+		return a.full < b.full
+	end)
+	return list
+end
+
+local function LayoutColumns(width, fields)
+	local flex, fixed = 0, 0
+	for _, column in ipairs(COLUMNS) do
+		flex, fixed = flex + (column.flex or 0), fixed + (column.width or 0)
+	end
+	local x, unit = 4, math.max(0, width - fixed - 8) / flex
+	for i, column in ipairs(COLUMNS) do
+		local w = column.width or column.flex * unit
+		fields[i]:ClearAllPoints()
+		fields[i]:SetPoint("LEFT", x, 0)
+		fields[i]:SetWidth(math.max(1, w - 6))
+		x = x + w
+	end
+end
+
+local function MemberTooltip(row)
+	local member = row.member
+	GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+	GameTooltip:AddLine(ClassText(member.full, member.class))
+	local class = LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[member.class] or member.class
+	local function Line(label, value)
+		if value and value ~= "" then
+			GameTooltip:AddDoubleLine(label, tostring(value), 0.7, 0.7, 0.7, 1, 1, 1)
+		end
+	end
+	Line(L["Niveau"], member.level)
+	Line(L["Classe"], class)
+	Line(L["Race"], member.race)
+	Line(L["Grade"], member.rank)
+	Line(L["Métiers"], member.professions)
+	Line(L["Héritage"], member.legacy)
+	if member.skills then
+		GameTooltip:AddLine(" ")
+		for _, skill in ipairs(member.skills) do
+			GameTooltip:AddDoubleLine(skill.label, skill.value .. " / " .. skill.max, 1, 0.82, 0, 1, 1, 1)
+		end
+	end
+	H.ShowTooltip()
+end
+
+local function BuildMembers(page)
+	local header = CreateFrame("Frame", nil, page)
+	header:SetPoint("TOPLEFT", 6, 0)
+	header:SetPoint("TOPRIGHT", -20, 0)
+	header:SetHeight(20)
+	local titles = {}
+	for i, column in ipairs(COLUMNS) do
+		local title = CreateFrame("Button", nil, header)
+		title:SetHeight(20)
+		title.text = title:CreateFontString(nil, "OVERLAY", Font("GameFontNormalSmall"))
+		title.text:SetAllPoints()
+		title.text:SetJustifyH("LEFT")
+		title.text:SetWordWrap(false)
+		title:SetScript("OnClick", function()
+			if sortKey == column.key then
+				sortDown = not sortDown
+			else
+				-- Chiffres : du plus grand au plus petit d'abord ; textes et grades : l'inverse.
+				sortKey = column.key
+				sortDown = column.key == "level" or column.key == "lockpicking" or column.key == "legacy"
+			end
+			Render()
+		end)
+		title:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_TOP")
+			GameTooltip:AddLine(column.label)
+			if column.key == "lockpicking" or column.key == "legacy" then
+				GameTooltip:AddLine(L["Connu seulement pour vos personnages : le jeu ne le montre pas pour les autres membres."],
+					1, 1, 1, true)
+			end
+			GameTooltip:AddLine(L["Clic : trier par cette colonne."], 1, 1, 1)
+			H.ShowTooltip()
+		end)
+		title:SetScript("OnLeave", GameTooltip_Hide)
+		titles[i] = title
+	end
+
+	local scrollBox = CreateFrame("Frame", nil, page, "WowScrollBoxList")
+	scrollBox:SetPoint("TOPLEFT", 6, -22)
+	scrollBox:SetPoint("BOTTOMRIGHT", -20, 6)
+	local scrollBar = CreateFrame("EventFrame", nil, page, "MinimalScrollBar")
+	scrollBar:SetPoint("TOPLEFT", scrollBox, "TOPRIGHT", 4, 0)
+	scrollBar:SetPoint("BOTTOMLEFT", scrollBox, "BOTTOMRIGHT", 4, 0)
+	local view = CreateScrollBoxListLinearView()
+	view:SetElementExtent(18)
+	view:SetElementInitializer("Button", function(row, member)
+		if not row.fields then
+			row.fields = {}
+			for i in ipairs(COLUMNS) do
+				local text = row:CreateFontString(nil, "OVERLAY", Font("GameFontHighlightSmall"))
+				text:SetJustifyH("LEFT")
+				text:SetWordWrap(false)
+				row.fields[i] = text
+			end
+			local hover = row:CreateTexture(nil, "HIGHLIGHT")
+			hover:SetAllPoints()
+			hover:SetColorTexture(1, 1, 1, 0.08)
+			row:SetScript("OnEnter", MemberTooltip)
+			row:SetScript("OnLeave", GameTooltip_Hide)
+		end
+		row.member = member
+		for i, column in ipairs(COLUMNS) do
+			local value = member[column.key]
+			row.fields[i]:SetText(column.key == "name" and ClassText(member.name, member.class)
+				or value and tostring(value) or "")
+		end
+		LayoutColumns(scrollBox:GetWidth(), row.fields)
+	end)
+	ScrollUtil.InitScrollBoxListWithScrollBar(scrollBox, scrollBar, view)
+	if P.SkinScrollBar then
+		P.SkinScrollBar(scrollBar)
+	end
+	function page.Render()
+		for i, column in ipairs(COLUMNS) do
+			local mark = sortKey == column.key and (sortDown and " -" or " +") or ""
+			titles[i].text:SetText(column.label .. mark)
+		end
+		LayoutColumns(scrollBox:GetWidth(), titles)
+		scrollBox:SetDataProvider(CreateDataProvider(SortedMembers()), ScrollBoxConstants.RetainScrollPosition)
+	end
+end
+
+-- FRISE -------------------------------------------------------------------------------------------
+
+-- Groupes de faits voisins : { x, main (le plus lourd), items, row, label (vrai : texte affiché) }.
+local function Clusters(items, rows)
+	local clusters = {}
+	for _, item in ipairs(items) do
+		local last = clusters[#clusters]
+		if last and item.x - last.first <= CLUSTER_PX then
+			last.items[#last.items + 1] = item
+			last.sum = last.sum + item.x
+			if item.fact.weight > last.main.weight then
+				last.main = item.fact
+			end
+		else
+			clusters[#clusters + 1] = { first = item.x, sum = item.x, items = { item }, main = item.fact }
+		end
+	end
+	-- Rangée : la première où le texte ne touche pas le précédent ; aucune libre : icône seule sur
+	-- celle dont le dernier est le plus loin.
+	local lastX, lastCluster = {}, {}
+	for _, cluster in ipairs(clusters) do
+		cluster.x = cluster.sum / #cluster.items
+		local best
+		for row = 1, rows do
+			if not lastX[row] or cluster.x - lastX[row] >= LABEL_PX then
+				best, cluster.label = row, true
+				break
+			end
+			if not best or lastX[row] < lastX[best] then
+				best = row
+			end
+		end
+		if not cluster.label and lastCluster[best] then
+			lastCluster[best].label = false -- son texte passerait sous cette icône
+		end
+		cluster.row = best
+		lastX[best], lastCluster[best] = cluster.x, cluster
+	end
+	return clusters
+end
+
+local function BuildTimeline(page)
+	local periodText
+	local scaleButtons = {}
+	local function Shift(step)
+		friseState.anchor = F.ShiftAnchor(friseState.scale, friseState.anchor, step)
+		Render()
+	end
+	local prev = H.MakeButton(page, "<", 24, function()
+		Shift(-1)
+	end, L["Période précédente (jour, semaine ou mois selon l'échelle)."])
+	prev:SetPoint("TOPLEFT", 6, 0)
+	local previous
+	for i = #F.SCALES, 1, -1 do
+		local scale = F.SCALES[i]
+		local button = H.MakeButton(page, scale.label, scale.key == "semaine" and 62 or 46, function()
+			friseState.scale = scale.key
+			Render()
+		end, L["Échelle de la frise. Plus la période est longue, moins on montre de détails."])
+		button.scale = scale.key
+		if previous then
+			button:SetPoint("RIGHT", previous, "LEFT", -2, 0)
+		else
+			button:SetPoint("TOPRIGHT", -6, 0)
+		end
+		scaleButtons[#scaleButtons + 1] = button
+		previous = button
+	end
+	local nextButton = H.MakeButton(page, ">", 24, function()
+		Shift(1)
+	end, L["Période suivante."])
+	nextButton:SetPoint("RIGHT", previous, "LEFT", -8, 0)
+	periodText = page:CreateFontString(nil, "OVERLAY", Font("GameFontNormal"))
+	periodText:SetPoint("LEFT", prev, "RIGHT", 6, 0)
+	periodText:SetPoint("RIGHT", nextButton, "LEFT", -6, 0)
+	periodText:SetWordWrap(false)
+
+	local area = CreateFrame("Frame", nil, page)
+	area:SetPoint("TOPLEFT", 10, -26)
+	area:SetPoint("BOTTOMRIGHT", -10, 6)
+	area:SetClipsChildren(true)
+	local axis = area:CreateTexture(nil, "ARTWORK")
+	axis:SetColorTexture(0.62, 0.47, 0.25, 0.9)
+	axis:SetHeight(1)
+	axis:SetPoint("BOTTOMLEFT", 0, 18)
+	axis:SetPoint("BOTTOMRIGHT", 0, 18)
+	local none = area:CreateFontString(nil, "OVERLAY", Font("GameFontDisable"))
+	none:SetPoint("CENTER")
+	none:SetText(L["Rien de noté pour la guilde sur cette période."])
+
+	local tickLines = Pool(function()
+		local line = area:CreateTexture(nil, "BACKGROUND")
+		line:SetColorTexture(1, 1, 1, 0.08)
+		line:SetWidth(1)
+		return line
+	end)
+	local tickTexts = TextPool(area, "GameFontDisableSmall")
+	local stems = Pool(function()
+		local line = area:CreateTexture(nil, "BORDER")
+		line:SetColorTexture(0.62, 0.47, 0.25, 0.45)
+		line:SetWidth(1)
+		return line
+	end)
+	-- Zones cliquables : un jour (Semaine) ou la semaine de ce jour (Mois).
+	local zones = Pool(function()
+		local zone = CreateFrame("Button", nil, area)
+		zone:SetFrameLevel(area:GetFrameLevel() + 1)
+		local hover = zone:CreateTexture(nil, "HIGHLIGHT")
+		hover:SetAllPoints()
+		hover:SetColorTexture(1, 1, 1, 0.05)
+		zone:SetScript("OnClick", function(self)
+			friseState.anchor = self.day
+			friseState.scale = friseState.scale == "mois" and "semaine" or "jour"
+			Render()
+		end)
+		return zone
+	end)
+	local markers = Pool(function()
+		local marker = CreateFrame("Button", nil, area)
+		marker:SetFrameLevel(area:GetFrameLevel() + 4)
+		marker:SetSize(ICON, ICON)
+		marker.border = marker:CreateTexture(nil, "BACKGROUND")
+		marker.border:SetPoint("TOPLEFT", -1, 1)
+		marker.border:SetPoint("BOTTOMRIGHT", 1, -1)
+		marker.border:SetColorTexture(0, 0, 0, 0.9)
+		marker.icon = marker:CreateTexture(nil, "ARTWORK")
+		marker.icon:SetAllPoints()
+		marker.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+		marker.badge = marker:CreateFontString(nil, "OVERLAY", Font("GameFontNormalSmall"))
+		marker.badge:SetPoint("TOPRIGHT", 5, 4)
+		marker.label = marker:CreateFontString(nil, "OVERLAY", Font("GameFontHighlightSmall"))
+		marker.label:SetPoint("TOP", marker, "BOTTOM", 0, -1)
+		marker.label:SetWidth(LABEL_PX - 8)
+		marker.label:SetWordWrap(false)
+		marker:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+		marker:SetScript("OnEnter", function(self)
+			local items = self.cluster.items
+			GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+			GameTooltip:AddLine(#items > 1 and L["%d événements"]:format(#items) or DayLabel(items[1].fact.day))
+			for i = 1, math.min(#items, TOOLTIP_MAX) do
+				local fact = items[i].fact
+				local when = (#items > 1 and F.DayShort(fact.day) .. " " or "") .. fact.timeText
+				GameTooltip:AddLine((when ~= "" and "|cff999999" .. when .. "|r  " or "") .. fact.text, 1, 1, 1, true)
+			end
+			if #items > TOOLTIP_MAX then
+				GameTooltip:AddLine(L["et %d de plus"]:format(#items - TOOLTIP_MAX), 0.7, 0.7, 0.7)
+			end
+			GameTooltip:AddLine(L["Clic : ce jour dans la chronique."], 0.7, 0.7, 0.7)
+			H.ShowTooltip()
+		end)
+		marker:SetScript("OnLeave", GameTooltip_Hide)
+		marker:SetScript("OnClick", function(self)
+			OpenDay(self.cluster.main)
+		end)
+		return marker
+	end)
+
+	function page.Render()
+		for _, pool in ipairs({ tickLines, tickTexts, stems, zones, markers }) do
+			pool.Release()
+		end
+		local scale = friseState.scale
+		local width, height = area:GetSize()
+		local all = {}
+		for _, list in ipairs({ current.facts, current.upcoming }) do
+			for _, fact in ipairs(list) do
+				all[#all + 1] = fact
+			end
+		end
+		friseState.anchor = friseState.anchor or ns.DayOf(GetServerTime())
+		local days = {}
+		for _, fact in ipairs(all) do
+			if fact.weight >= MIN_WEIGHT[scale] then
+				days[#days + 1] = fact.day
+			end
+		end
+		table.sort(days)
+		local period = F.Period(scale, friseState.anchor, days)
+		periodText:SetText(F.PeriodLabel(scale, period))
+		for _, button in ipairs(scaleButtons) do
+			if button.scale == scale then
+				button:LockHighlight()
+			else
+				button:UnlockHighlight()
+			end
+		end
+		prev:SetEnabled(scale ~= "tous")
+		nextButton:SetEnabled(scale ~= "tous")
+
+		local span = math.max(1, period.stop - period.start)
+		local function X(time)
+			return math.max(0, math.min(width, (time - period.start) / span * width))
+		end
+		local lastLabel = -math.huge
+		local function Tick(x, labelX, label)
+			local line = tickLines.Acquire()
+			line:ClearAllPoints()
+			line:SetPoint("TOPLEFT", x, 0)
+			line:SetPoint("BOTTOMLEFT", x, 18)
+			if label then
+				local text = tickTexts.Acquire()
+				text:SetText(label)
+				local half = text:GetStringWidth() / 2
+				labelX = math.max(half, math.min(width - half, labelX))
+				if labelX - half < lastLabel + 6 then
+					text:Hide() -- toucherait la précédente
+				else
+					text:ClearAllPoints()
+					text:SetPoint("BOTTOM", area, "BOTTOMLEFT", labelX, 2)
+					lastLabel = labelX + half
+				end
+			end
+		end
+		if scale == "jour" then
+			for hour = 0, 23 do
+				local x = X(period.start + hour * 3600)
+				Tick(x, x, hour % 3 == 0 and L["%d h"]:format(hour) or nil)
+			end
+		else
+			local long = scale == "tous" and span > 62 * 86400
+			local day = period.startKey
+			while day < period.endKey do
+				local nextDay = F.AddDays(day, 1)
+				local x = X(F.DayStart(day))
+				local _, m, d = F.DayParts(day)
+				if scale == "semaine" then
+					Tick(x, X(F.DayStart(day) + 43200), F.DayShort(day))
+				elseif scale == "mois" then
+					Tick(x, X(F.DayStart(day) + 43200), (d == 1 or d % 5 == 0) and tostring(d) or nil)
+				elseif long and d == 1 then
+					Tick(x, x, H.MONTHS[m])
+				elseif not long and F.Weekday(day) == 1 then
+					Tick(x, x, F.DayShort(day))
+				end
+				if scale ~= "tous" then
+					local zone = zones.Acquire()
+					zone.day = day
+					zone:ClearAllPoints()
+					zone:SetPoint("TOPLEFT", x, 0)
+					zone:SetPoint("BOTTOMRIGHT", area, "BOTTOMLEFT", math.max(x + 1, X(F.DayStart(nextDay))), 0)
+				end
+				day = nextDay
+			end
+		end
+
+		local items = {}
+		for _, fact in ipairs(all) do
+			if fact.weight >= MIN_WEIGHT[scale] and fact.day >= period.startKey and fact.day < period.endKey then
+				local time = fact.stamp and fact.time or F.DayStart(fact.day) + 43200
+				items[#items + 1] = { fact = fact, x = X(time) }
+			end
+		end
+		table.sort(items, function(a, b)
+			if a.x ~= b.x then
+				return a.x < b.x
+			end
+			return a.fact.text < b.fact.text
+		end)
+		none:SetShown(#items == 0)
+		local rows = math.max(1, math.floor((height - 26) / ROW_H))
+		for _, cluster in ipairs(Clusters(items, rows)) do
+			local marker = markers.Acquire()
+			marker.cluster = cluster
+			local x = math.max(ICON / 2 + 1, math.min(width - ICON / 2 - 6, cluster.x))
+			-- Rangée 1 contre l'axe, les suivantes au-dessus.
+			local y = 18 + 16 + (cluster.row - 1) * ROW_H
+			marker:ClearAllPoints()
+			marker:SetPoint("BOTTOM", area, "BOTTOMLEFT", x, y)
+			H.SetIcon(marker.icon, cluster.main.icon)
+			marker.badge:SetText(#cluster.items > 1 and #cluster.items or "")
+			marker.label:SetShown(cluster.label and true or false)
+			marker.label:SetText(cluster.main.text)
+			local stem = stems.Acquire()
+			stem:ClearAllPoints()
+			stem:SetPoint("BOTTOMLEFT", x, 18)
+			stem:SetHeight(math.max(1, y - 18))
+		end
+	end
+end
+
+-- GRAPHIQUES --------------------------------------------------------------------------------------
+
+local CHART_H, AXIS_W, BAR_H = 130, 36, 17
+
+-- Points de la courbe (grades cochés) : { day, average, count } ; au plus un pour 4 px de large.
+local function CurvePoints(width)
+	local points = {}
+	for _, day in ipairs(current.days) do
+		local sum, count = 0, 0
+		for rank, totals in pairs(day.ranks) do
+			if not offRanks[rank] then
+				sum, count = sum + totals[1], count + totals[2]
+			end
+		end
+		if count > 0 then
+			points[#points + 1] = { day = day.day, time = F.DayStart(day.day), average = sum / count, count = count }
+		end
+	end
+	local step = math.ceil(#points / math.max(2, width / 4))
+	if step > 1 then
+		local kept = {}
+		for i = 1, #points do
+			if (#points - i) % step == 0 or i == 1 then
+				kept[#kept + 1] = points[i]
+			end
+		end
+		points = kept
+	end
+	return points
+end
+
+-- Bornes d'une échelle, avec une marge ; valeurs égales : la courbe au milieu.
+local function Bounds(points, field, minSpan)
+	local low, high = math.huge, -math.huge
+	for _, point in ipairs(points) do
+		low, high = math.min(low, point[field]), math.max(high, point[field])
+	end
+	local margin = math.max((high - low) * 0.1, (minSpan - (high - low)) / 2)
+	return math.max(0, low - margin), high + margin
+end
+
+-- Répartitions des membres cochés : niveaux par dizaines (niveau maximum à part), classes, races.
+local function Distributions()
+	local members = {}
+	for _, member in ipairs(current.members) do
+		if not offRanks[member.rank] then
+			members[#members + 1] = member
+		end
+	end
+	local function Group(keyOf, describe)
+		local groups, list = {}, {}
+		for _, member in ipairs(members) do
+			local key = keyOf(member)
+			local group = groups[key]
+			if not group then
+				group = describe(key)
+				group.count, group.names = 0, {}
+				groups[key] = group
+				list[#list + 1] = group
+			end
+			group.count = group.count + 1
+			group.names[group.count] = ClassText(member.name, member.class)
+		end
+		table.sort(list, function(a, b)
+			if a.order or b.order then
+				return (a.order or 0) > (b.order or 0)
+			elseif a.count ~= b.count then
+				return a.count > b.count
+			end
+			return a.label < b.label
+		end)
+		return list
+	end
+	local levels = Group(function(member)
+		return member.level >= MAX_LEVEL and MAX_LEVEL or math.floor(member.level / 10) * 10
+	end, function(low)
+		return { order = low + 1, color = GOLD, label = low == MAX_LEVEL and tostring(low)
+			or math.max(1, low) .. " - " .. low + 9 }
+	end)
+	local classes = Group(function(member)
+		return member.class
+	end, function(class)
+		local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+		return { color = color and { color.r, color.g, color.b } or GOLD,
+			label = LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[class] or class }
+	end)
+	local races = Group(function(member)
+		return member.race
+	end, function(race)
+		return { color = { 0.62, 0.47, 0.25 }, label = race ~= "" and race or L["Inconnue"] }
+	end)
+	return #members, { { title = L["Niveaux"], bars = levels }, { title = L["Classes"], bars = classes },
+		{ title = L["Races"], bars = races } }
+end
+
+local function BuildCharts(page)
+	local scroll = CreateFrame("ScrollFrame", nil, page)
+	scroll:SetPoint("TOPLEFT", 8, 0)
+	scroll:SetPoint("BOTTOMRIGHT", -22, 6)
+	local canvas = CreateFrame("Frame", nil, scroll)
+	canvas:SetSize(1, 1)
+	scroll:SetScrollChild(canvas)
+	scroll:EnableMouseWheel(true)
+	local scrollBar = CreateFrame("EventFrame", nil, page, "MinimalScrollBar")
+	scrollBar:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 6, 0)
+	scrollBar:SetPoint("BOTTOMLEFT", scroll, "BOTTOMRIGHT", 6, 0)
+	ScrollUtil.InitScrollFrameWithScrollBar(scroll, scrollBar)
+	scroll:SetScript("OnMouseWheel", function(_, delta)
+		scrollBar:ScrollStepInDirection(-delta)
+	end)
+	scroll:HookScript("OnScrollRangeChanged", function(self)
+		scrollBar:SetShown(self:GetVerticalScrollRange() > 0)
+	end)
+	if P.SkinScrollBar then
+		P.SkinScrollBar(scrollBar)
+	end
+	scrollBar:Hide() -- montrée si le contenu dépasse
+
+	local chips = Pool(function()
+		return H.CreateChip(canvas, ICONS.membre, function(self)
+			offRanks[self.rank.name] = not offRanks[self.rank.name] or nil
+			Render()
+		end, function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_TOP")
+			GameTooltip:AddLine(self.label:GetText())
+			GameTooltip:AddLine(L["Coché : les membres de ce grade comptent dans les graphiques."], 1, 1, 1, true)
+			if self.rank.old then
+				GameTooltip:AddLine(L["Grade d'autrefois : plus aucun membre aujourd'hui."], 0.7, 0.7, 0.7, true)
+			end
+			H.ShowTooltip()
+		end)
+	end)
+	local headings = TextPool(canvas, "GameFontNormal")
+	local labels = TextPool(canvas, "GameFontHighlightSmall")
+
+	-- Courbe : échelle du niveau moyen à gauche (dorée), du nombre de membres à droite (bleue).
+	local plot = CreateFrame("Frame", nil, canvas)
+	plot:SetHeight(CHART_H)
+	plot:EnableMouse(true)
+	local back = plot:CreateTexture(nil, "BACKGROUND")
+	back:SetAllPoints()
+	back:SetColorTexture(1, 1, 1, 0.04)
+	local grid = Pool(function()
+		local line = plot:CreateTexture(nil, "BORDER")
+		line:SetColorTexture(1, 1, 1, 0.1)
+		line:SetHeight(1)
+		return line
+	end)
+	local lines = Pool(function()
+		local line = plot:CreateLine(nil, "ARTWORK")
+		line:SetThickness(2)
+		return line
+	end)
+	local dots = Pool(function()
+		local dot = plot:CreateTexture(nil, "OVERLAY")
+		dot:SetSize(5, 5)
+		return dot
+	end)
+	local waiting = plot:CreateFontString(nil, "OVERLAY", Font("GameFontDisable"))
+	waiting:SetPoint("BOTTOMLEFT", 10, 6)
+	waiting:SetPoint("BOTTOMRIGHT", -10, 6)
+	waiting:SetText(L["Un point par jour où l'un de vos personnages de la guilde est connecté : la courbe se remplit au fil des jours."])
+	local cursor = plot:CreateTexture(nil, "OVERLAY")
+	cursor:SetColorTexture(1, 1, 1, 0.4)
+	cursor:SetWidth(1)
+	cursor:Hide()
+	local points = {}
+	local shownPoint
+	local function Track(self)
+		local x = GetCursorPosition() / self:GetEffectiveScale() - (self:GetLeft() or 0)
+		local best
+		for _, point in ipairs(points) do
+			if not best or math.abs(point.x - x) < math.abs(best.x - x) then
+				best = point
+			end
+		end
+		if not best or best == shownPoint then
+			return
+		end
+		shownPoint = best
+		cursor:ClearAllPoints()
+		cursor:SetPoint("TOPLEFT", best.x, 0)
+		cursor:SetPoint("BOTTOMLEFT", best.x, 0)
+		cursor:Show()
+		GameTooltip:SetOwner(self, "ANCHOR_NONE")
+		GameTooltip:SetPoint("BOTTOM", self, "TOPLEFT", best.x, 4)
+		GameTooltip:AddLine(DateText(best.day))
+		GameTooltip:AddDoubleLine(L["Niveau moyen"], ("%.1f"):format(best.average), GOLD[1], GOLD[2], GOLD[3], 1, 1, 1)
+		GameTooltip:AddDoubleLine(L["Membres"], best.count, BLUE[1], BLUE[2], BLUE[3], 1, 1, 1)
+		H.ShowTooltip()
+	end
+	local function Leave(self)
+		self:SetScript("OnUpdate", nil)
+		shownPoint = nil
+		cursor:Hide()
+		GameTooltip:Hide()
+	end
+	plot:SetScript("OnEnter", function(self)
+		self:SetScript("OnUpdate", Track)
+	end)
+	plot:SetScript("OnLeave", Leave)
+	plot:SetScript("OnHide", Leave)
+
+	local bars = Pool(function()
+		local bar = CreateFrame("Frame", nil, canvas)
+		bar:SetHeight(BAR_H)
+		bar:EnableMouse(true)
+		bar.label = bar:CreateFontString(nil, "OVERLAY", Font("GameFontHighlightSmall"))
+		bar.label:SetPoint("LEFT")
+		bar.label:SetWidth(96)
+		bar.label:SetJustifyH("LEFT")
+		bar.label:SetWordWrap(false)
+		bar.fill = bar:CreateTexture(nil, "ARTWORK")
+		bar.fill:SetPoint("LEFT", 100, 0)
+		bar.fill:SetHeight(BAR_H - 6)
+		bar.value = bar:CreateFontString(nil, "OVERLAY", Font("GameFontHighlightSmall"))
+		bar.value:SetPoint("LEFT", bar.fill, "RIGHT", 4, 0)
+		local hover = bar:CreateTexture(nil, "BACKGROUND")
+		hover:SetAllPoints()
+		hover:SetColorTexture(1, 1, 1, 0.07)
+		hover:Hide()
+		bar:SetScript("OnEnter", function(self)
+			hover:Show()
+			GameTooltip:SetOwner(self, "ANCHOR_TOP")
+			GameTooltip:AddLine(("%s : %d"):format(self.group.label, self.group.count))
+			local names = {}
+			for i = 1, math.min(40, #self.group.names) do
+				names[i] = self.group.names[i]
+			end
+			GameTooltip:AddLine(table.concat(names, ", "), 1, 1, 1, true)
+			if #self.group.names > 40 then
+				GameTooltip:AddLine(L["et %d de plus"]:format(#self.group.names - 40), 0.7, 0.7, 0.7)
+			end
+			H.ShowTooltip()
+		end)
+		bar:SetScript("OnLeave", function()
+			hover:Hide()
+			GameTooltip:Hide()
+		end)
+		return bar
+	end)
+
+	local function Label(text, color, point, x, y)
+		local label = labels.Acquire()
+		label:SetText(text)
+		label:SetTextColor(color[1], color[2], color[3])
+		label:ClearAllPoints()
+		label:SetPoint(point, canvas, "TOPLEFT", x, y)
+		return label
+	end
+
+	local function DrawCurve(width, top)
+		local plotWidth = width - 2 * AXIS_W
+		plot:ClearAllPoints()
+		plot:SetPoint("TOPLEFT", AXIS_W, -top)
+		plot:SetWidth(plotWidth)
+		points, shownPoint = CurvePoints(plotWidth), nil
+		waiting:SetShown(#points < 2)
+		if #points == 0 then
+			return
+		end
+		local first, last = points[1].time, points[#points].time
+		local lowLevel, highLevel = Bounds(points, "average", 2)
+		local lowCount, highCount = Bounds(points, "count", 4)
+		for i = 0, 2 do
+			local y = CHART_H * i / 2
+			local line = grid.Acquire()
+			line:ClearAllPoints()
+			line:SetPoint("BOTTOMLEFT", 0, y)
+			line:SetPoint("BOTTOMRIGHT", 0, y)
+			Label(("%.1f"):format(lowLevel + (highLevel - lowLevel) * i / 2), GOLD, "RIGHT", AXIS_W - 4, y - top - CHART_H)
+			Label(("%d"):format(math.floor(lowCount + (highCount - lowCount) * i / 2 + 0.5)), BLUE, "LEFT",
+				width - AXIS_W + 4, y - top - CHART_H)
+		end
+		local grey = { 0.6, 0.6, 0.6 }
+		Label(DateText(points[1].day), grey, "TOPLEFT", AXIS_W, -top - CHART_H - 3)
+		if last > first then
+			Label(DateText(points[#points].day), grey, "TOPRIGHT", width - AXIS_W, -top - CHART_H - 3)
+		end
+		local function Series(field, low, high, color)
+			local previous
+			for _, point in ipairs(points) do
+				point.x = last > first and (point.time - first) / (last - first) * plotWidth or plotWidth / 2
+				local y = (point[field] - low) / (high - low) * CHART_H
+				if previous then
+					local line = lines.Acquire()
+					line:SetColorTexture(color[1], color[2], color[3], 0.95)
+					line:SetStartPoint("BOTTOMLEFT", plot, previous.x, previous.y)
+					line:SetEndPoint("BOTTOMLEFT", plot, point.x, y)
+				end
+				if #points <= 31 then
+					local dot = dots.Acquire()
+					dot:SetColorTexture(color[1], color[2], color[3], 1)
+					dot:ClearAllPoints()
+					dot:SetPoint("CENTER", plot, "BOTTOMLEFT", point.x, y)
+				end
+				previous = { x = point.x, y = y }
+			end
+		end
+		Series("count", lowCount, highCount, BLUE)
+		Series("average", lowLevel, highLevel, GOLD)
+	end
+
+	function page.Render()
+		for _, pool in ipairs({ chips, headings, labels, grid, lines, dots, bars }) do
+			pool.Release()
+		end
+		local width = math.max(300, scroll:GetWidth())
+		-- Grades : pastilles à la suite, sur autant de rangs qu'il faut.
+		local x, y = 0, 0
+		for _, rank in ipairs(current.ranks) do
+			local chip = chips.Acquire()
+			chip.rank = rank
+			chip.label:SetText(rank.name ~= "" and rank.name or "?")
+			local w = math.min(width, math.ceil(chip.label:GetStringWidth()) + 28)
+			if x > 0 and x + w > width then
+				x, y = 0, y + 24
+			end
+			chip:SetWidth(w)
+			chip:ClearAllPoints()
+			chip:SetPoint("TOPLEFT", x, -y)
+			H.PaintChip(chip, not offRanks[rank.name], offRanks[rank.name])
+			x = x + w + 4
+		end
+		y = y + 32
+
+		local total, blocks = Distributions()
+		local function Heading(text, left, top)
+			local heading = headings.Acquire()
+			heading:SetText(text)
+			heading:ClearAllPoints()
+			heading:SetPoint("TOPLEFT", left, -top)
+			return heading
+		end
+		Heading(L["Niveau moyen"], 0, y)
+		local right = headings.Acquire()
+		right:SetText("|cff66b2ff" .. L["Nombre de membres (%d)"]:format(total) .. "|r") -- BLUE
+		right:ClearAllPoints()
+		right:SetPoint("TOPRIGHT", canvas, "TOPLEFT", width, -y)
+		y = y + 24
+		DrawCurve(width, y)
+		y = y + CHART_H + 26
+
+		-- Répartitions : chacune dans la colonne la plus courte.
+		local columns = width >= 780 and 3 or width >= 480 and 2 or 1
+		local columnWidth = (width - (columns - 1) * 20) / columns
+		local bottoms = {}
+		for i = 1, columns do
+			bottoms[i] = y
+		end
+		for _, block in ipairs(blocks) do
+			local column = 1
+			for i = 2, columns do
+				if bottoms[i] < bottoms[column] then
+					column = i
+				end
+			end
+			local left, top = (column - 1) * (columnWidth + 20), bottoms[column]
+			Heading(block.title, left, top)
+			top = top + 20
+			local most = 1
+			for _, group in ipairs(block.bars) do
+				most = math.max(most, group.count)
+			end
+			for _, group in ipairs(block.bars) do
+				local bar = bars.Acquire()
+				bar.group = group
+				bar:ClearAllPoints()
+				bar:SetPoint("TOPLEFT", left, -top)
+				bar:SetWidth(columnWidth)
+				bar.label:SetText(group.label)
+				bar.fill:SetWidth(math.max(2, (columnWidth - 170) * group.count / most))
+				bar.fill:SetColorTexture(group.color[1], group.color[2], group.color[3], 0.85)
+				bar.value:SetText(("%d |cff999999(%d %%)|r"):format(group.count, Mix(group.count, total)))
+				top = top + BAR_H
+			end
+			bottoms[column] = top + 14
+		end
+		canvas:SetSize(width, math.max(unpack(bottoms)))
+	end
+end
+
+-- PANNEAU -----------------------------------------------------------------------------------------
+
+local TABS = {
+	{ key = "chronique", label = L["Chronique"], build = BuildChronicle,
+		tip = L["Ce qui s'est passé dans la guilde, jour par jour, et ce qui est prévu au calendrier."] },
+	{ key = "membres", label = L["Membres"], build = BuildMembers, tip = L["Liste des membres, triable par colonne."] },
+	{ key = "frise", label = L["Frise"], build = BuildTimeline, tip = L["Événements de la guilde sur une frise chronologique."] },
+	{ key = "graphiques", label = L["Graphiques"], build = BuildCharts,
+		tip = L["Niveau moyen et nombre de membres au fil des jours, répartition des niveaux, des classes et des races."] },
+}
+
+local function GuildName(key)
+	local record = current.records[key]
+	local name = record and record.entry.name or key:match("^[^@]+") or key
+	-- Même nom sur deux royaumes : royaume précisé.
+	for other in pairs(current.records) do
+		if other ~= key and other:match("^[^@]+") == key:match("^[^@]+") then
+			return (key:gsub("@", " - "))
+		end
+	end
+	return name
+end
+
+local function ChooseGuild(button)
+	if not current.several then
+		return
+	end
+	local keys = {}
+	for key in pairs(current.records) do
+		keys[#keys + 1] = key
+	end
+	if current.mine and not current.records[current.mine] then
+		keys[#keys + 1] = current.mine
+	end
+	table.sort(keys)
+	local open = P.ContextMenu or (MenuUtil and MenuUtil.CreateContextMenu)
+	open(button, function(_, root)
+		root:CreateTitle(L["Guilde à afficher"])
+		for _, key in ipairs(keys) do
+			root:CreateRadio(GuildName(key), function(value)
+				return value == current.key
+			end, function(value)
+				chosen = value ~= current.mine and value or nil
+				friseState.anchor = nil
+				offRanks = {}
+				ns.RefreshGuild()
+				return MenuResponse and MenuResponse.Close
+			end, key)
+		end
+	end)
+end
+
+function Render()
+	local ready = current and current.entry ~= nil
+	for _, tab in ipairs(tabs) do
+		if tab.key == currentTab then
+			tab:LockHighlight()
+		else
+			tab:UnlockHighlight()
+		end
+		pages[tab.key]:SetShown(ready and tab.key == currentTab)
+	end
+	if ready then
+		pages[currentTab].Render()
+	end
+end
+
+function ns.BuildGuild(parent)
+	panel = P.CreatePanel(parent, "")
+	panel.header:SetText("")
+	tabs, pages = {}, {}
+	local previous
+	for _, spec in ipairs(TABS) do
+		local tab = H.MakeButton(panel, spec.label, 60, function()
+			currentTab = spec.key
+			Render()
+		end, spec.tip)
+		tab.key = spec.key
+		tab:SetWidth(math.max(60, math.ceil(tab:GetFontString():GetStringWidth()) + 14))
+		if previous then
+			tab:SetPoint("LEFT", previous, "RIGHT", 2, 0)
+		else
+			tab:SetPoint("TOPLEFT", 8, -7)
+		end
+		tabs[#tabs + 1] = tab
+		previous = tab
+		local page = CreateFrame("Frame", nil, panel)
+		page:SetPoint("TOPLEFT", 0, -32)
+		page:SetPoint("BOTTOMRIGHT")
+		page:Hide()
+		spec.build(page)
+		pages[spec.key] = page
+	end
+
+	guildButton = CreateFrame("Button", nil, panel)
+	guildButton:SetPoint("TOPRIGHT", -10, -7)
+	guildButton:SetPoint("LEFT", previous, "RIGHT", 8, 0)
+	guildButton:SetHeight(18)
+	guildButton.text = guildButton:CreateFontString(nil, "OVERLAY", Font("GameFontNormal"))
+	guildButton.text:SetAllPoints()
+	guildButton.text:SetJustifyH("RIGHT")
+	guildButton.text:SetWordWrap(false)
+	guildButton:SetScript("OnClick", ChooseGuild)
+	guildButton:SetScript("OnEnter", function(self)
+		if not (current and current.key) then
+			return
+		end
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+		GameTooltip:AddLine((current.key:gsub("@", " - ")))
+		local entry = current.entry
+		if entry then
+			GameTooltip:AddLine(L["%d membres"]:format(#current.members), 1, 1, 1)
+			if entry.at then
+				GameTooltip:AddLine(L["Dernier relevé : %s à %s"]:format(DateText(ns.DayOf(entry.at)), date("%H:%M", entry.at)), 1, 1, 1)
+			end
+		end
+		if current.several then
+			GameTooltip:AddLine(L["Clic : choisir une autre guilde."], 1, 1, 1)
+		end
+		H.ShowTooltip()
+	end)
+	guildButton:SetScript("OnLeave", GameTooltip_Hide)
+
+	emptyText = panel:CreateFontString(nil, "OVERLAY", Font("GameFontDisable"))
+	emptyText:SetPoint("TOPLEFT", 14, -44)
+	emptyText:SetPoint("RIGHT", -14, 0)
+	emptyText:SetJustifyH("LEFT")
+
+	-- Largeur ou hauteur changée : page redessinée, une fois par image.
+	local pending
+	panel:SetScript("OnSizeChanged", function()
+		if pending or not panel:IsVisible() then
+			return
+		end
+		pending = true
+		C_Timer.After(0, function()
+			pending = nil
+			if panel:IsVisible() and current then
+				Render()
+			end
+		end)
+	end)
+	if P.SkinPanel then
+		P.SkinPanel(panel)
+	end
+	return panel
+end
+
+-- Relit les relevés et redessine la vue, si elle est affichée (aussi après chaque relevé, Guilde.lua).
+function ns.RefreshGuild()
+	if not panel or not panel:IsVisible() then
+		return
+	end
+	current = BuildModel()
+	guildButton.text:SetText(current.key and (GuildName(current.key) .. (current.several and " |cff66bbff[+]|r" or "")) or "")
+	emptyText:SetShown(not current.entry)
+	if not current.entry then
+		emptyText:SetText(current.key and L["Premier relevé de la guilde en cours : il est fait une quinzaine de secondes après la connexion, hors combat."]
+			or L["Ce personnage n'est dans aucune guilde, et aucune guilde n'a encore été relevée."])
+	end
+	Render()
+end
