@@ -272,6 +272,9 @@ guilds = { -- journal only (1.18.0): current guild of each character, "" = no gu
 races = { -- journal only (1.36.0): race of each character (file, number, translated name)
 	["Mordsith-Elune"] = { file = "BloodElf", id = 10, name = "Elfe de sang" },
 },
+playtimes = { -- journal only (1.41.0): in-game /played time (seconds) and time of the reading
+	["Mordsith-Elune"] = { total = 1234567, at = 1791746000 },
+},
 ```
 
 Software keeping its own history must remove the events listed in `deleted`.

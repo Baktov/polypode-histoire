@@ -285,6 +285,9 @@ guilds = { -- journal seulement (1.18.0) : guilde actuelle de chaque personnage,
 races = { -- journal seulement (1.36.0) : race de chaque personnage (fichier, numéro, nom traduit)
 	["Mordsith-Elune"] = { file = "BloodElf", id = 10, name = "Elfe de sang" },
 },
+playtimes = { -- journal seulement (1.41.0) : temps de jeu /played (secondes) et heure du relevé
+	["Mordsith-Elune"] = { total = 1234567, at = 1791746000 },
+},
 ```
 
 Un logiciel qui garde son propre historique doit retirer les événements listés dans `deleted`.
@@ -335,6 +338,7 @@ other language).*
 
 ## Version
 
+`1.41.0` : le **temps de jeu** du jeu (`/played`) de chaque personnage, relevé par Polypode Data, est gardé dans le journal (`playtimes`) pour la fiche des personnages du site Histoire.
 `1.40.0` : bouton **Graphiques** : niveau, niveau d'objet et temps joué de vos personnages au fil du temps, répartition par niveau, classe et race, pour tous, une équipe ou un seul personnage (Retail et WoW Forever) ; titre de la fenêtre décalé quand les boutons prennent sa place.
 `1.39.0` : bouton **Guilde** : chronique, membres, frise et graphiques de la guilde dans le jeu (Retail et WoW Forever), choix de la guilde si vos personnages en ont plusieurs ; relevé quotidien des niveaux et du nombre de membres par grade ; partage refusé : relevés gardés sur ce PC au lieu d'être effacés, rien n'est envoyé.
 `1.38.0` : WoW Forever : **crochetage** : paliers de 75 points notés au journal (filtre « Métiers ») ; crochetage, Défense et compétences d'arme du personnage joué envoyés au site avec la chronique de guilde.

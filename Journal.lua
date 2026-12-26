@@ -1594,6 +1594,41 @@ local function RecordRace()
 	store.races[ns.CharKey()] = { file = file, id = id, name = name }
 end
 
+-- Temps de jeu du jeu (/played, 1.41.0), dans le fichier de compte pour la fiche d'un personnage du
+-- site Histoire : playtimes[clé] = { total = secondes, at = heure du relevé }, le plus récent gardé.
+-- Sources : TIME_PLAYED_MSG du personnage joué (demandé à la connexion par Polypode Data, ou /played
+-- tapé) et relevés de Polypode Data pour tous les personnages du roster (clé « Prénom Nom » sur
+-- Forever). Rien n'est demandé au serveur ici.
+local PLAYTIME_DELAY = 15 -- secondes après l'entrée dans le monde : relevés de Data synchronisés
+local ownPlayed, ownPlayedAt
+local function KeepPlaytime(key, total, at)
+	total, at = tonumber(total), tonumber(at)
+	if not total or not at then
+		return
+	end
+	store.playtimes = store.playtimes or {}
+	local known = store.playtimes[key]
+	if type(known) ~= "table" or (tonumber(known.at) or 0) < at then
+		store.playtimes[key] = { total = total, at = at }
+	end
+end
+
+local function RecordPlaytimes()
+	if P.GetCharacterData then
+		for key in pairs(P.db and P.db.roster or {}) do
+			local identity = P.GetCharacterData(key, "I")
+			if identity then
+				KeepPlaytime(ns.Identity(key), identity.p, identity.pa)
+			end
+		end
+	end
+	if ownPlayed then
+		-- Personnage joué : relevé avancé jusqu'à maintenant.
+		local now = GetServerTime()
+		KeepPlaytime(ns.CharKey(), ownPlayed + math.max(0, now - ownPlayedAt), now)
+	end
+end
+
 -- Liste d'addons confiée par Polypode Profil (1.37.0, « Envoyer au site Histoire ») : chaîne au
 -- format du site, rangée dans le fichier de compte (addonShares[clé] = { at, text }) que
 -- l'utilitaire d'envoi transmet au site Histoire. Copie dans PolypodeHistoireChar.addonShare,
@@ -1705,7 +1740,7 @@ for _, event in ipairs({ "PLAYER_LEVEL_UP", "ACHIEVEMENT_EARNED", "PLAYER_EQUIPM
 	"CHALLENGE_MODE_COMPLETED", "SCENARIO_UPDATE", "SCENARIO_CRITERIA_UPDATE", "NEW_TOY_ADDED", "NEW_MOUNT_ADDED",
 	"NEW_PET_ADDED", "NEW_RECIPE_LEARNED", "MAJOR_FACTION_RENOWN_LEVEL_CHANGED", "FACTION_STANDING_CHANGED", "FRIENDLIST_UPDATE",
 	"BN_FRIEND_LIST_SIZE_CHANGED", "PLAYER_GUILD_UPDATE", "CLUB_ADDED", "CLUB_REMOVED", "CHAT_MSG_SYSTEM",
-	"SKILL_LINES_CHANGED" }) do
+	"SKILL_LINES_CHANGED", "TIME_PLAYED_MSG" }) do
 	if not C_EventUtils or not C_EventUtils.IsEventValid or C_EventUtils.IsEventValid(event) then
 		events:RegisterEvent(event)
 	end
@@ -1756,12 +1791,19 @@ events:SetScript("OnEvent", function(_, event, ...)
 		CheckTeams(true)
 		RecordRace()
 		KeepAddonShare()
+		C_Timer.After(PLAYTIME_DELAY, RecordPlaytimes)
 		C_Timer.After(ILVL_DELAY, CheckItemLevel)
 		ScheduleSkills()
 		UpdateDelveState()
 		UpdateVisit(isReload)
 		C_Timer.After(5, CollectGuildRun)
+	elseif event == "TIME_PLAYED_MSG" then
+		local total = ...
+		if total and not Secret(total) then
+			ownPlayed, ownPlayedAt = total, GetServerTime()
+		end
 	elseif event == "PLAYER_LOGOUT" then
+		RecordPlaytimes()
 		if not reloading and not loggedOut then
 			OnLogout()
 		end
