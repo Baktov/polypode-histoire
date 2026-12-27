@@ -202,12 +202,14 @@ Forever. Four pages:
   for your own characters). Click a title to sort; hover a member for details.
 - **Timeline**: the same events by day, week, month or all, with **one lane per type** (members, levels,
   ranks, achievements, runs, professions, items, calendar; only lanes with events are shown), at every
-  scale. **Members**: green arrows up for joins, red arrows down for departures, longer when there are more;
+  scale. **Members**: joins at the top (icon with a green edge), departures at the bottom (red edge);
   **ranks**: the same for promotions and demotions; **levels**: one line per character, in its class
-  color, ending with its name and level. Elsewhere, one icon per day (Week, Month), per week or per month
+  color, with its name and level when there is room. **Click a row**: it takes the full height (levels:
+  every name on the right, scale, level of each point); click again for all rows. Elsewhere, one icon per day (Week, Month), per week or per month
   (All); below it, who and what, or the number and the names (hover for details). Invitations are only in
   the chronicle. Today and weekends are tinted; in Day, a golden line marks the current time. Click an icon:
-  that day in the chronicle; click a day, a week or a month: zoom in on it.
+  that day in the chronicle; click a date, below the rows:
+  zoom in on that day, week or month.
 - **Charts**: average level (gold, left scale) and number of members (blue, right scale) over the days,
   breakdown by level, class and race; rank chips, all checked at first, to choose who counts.
 

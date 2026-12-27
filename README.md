@@ -214,13 +214,15 @@ et WoW Forever. Quatre pages :
   seulement pour vos personnages). Clic sur un titre : trier ; survol d'un membre : détail.
 - **Frise** : les mêmes événements par jour, semaine, mois ou en entier, **une piste par type** (membres,
   niveaux, grades, hauts faits, sorties, métiers, objets, calendrier ; seules celles qui ont des événements
-  sont montrées), à toutes les échelles. **Membres** : flèches vertes vers le haut pour les arrivées, rouges
-  vers le bas pour les départs, plus longues s'il y en a plus ; **grades** : de même pour les promotions et
-  les rétrogradations ; **niveaux** : une courbe par personnage, à la couleur de sa classe, avec son nom et
-  son niveau au bout. Ailleurs, une icône par jour (Semaine, Mois), par semaine ou par mois (Tous) ;
+  sont montrées), à toutes les échelles. **Membres** : arrivées en haut (icône à liseré vert), départs
+  en bas (liseré rouge) ; **grades** : de même pour les promotions et les rétrogradations ; **niveaux** :
+  une courbe par personnage, à la couleur de sa classe, avec son nom et son niveau quand il y a la place.
+  **Clic sur une ligne** : elle s'agrandit à toute la hauteur (niveaux : tous les noms à droite,
+  graduations, niveau de chaque point) ; un autre clic les remet toutes. Ailleurs, une icône par jour (Semaine, Mois), par semaine ou par mois (Tous) ;
   dessous, qui et quoi, ou le nombre et les noms (détail au survol). Les invitations ne sont que dans la
   chronique. Jour actuel et week-ends teintés ; en Jour, un trait doré à
-  l'heure actuelle. Clic sur une icône : ce jour dans la chronique ; clic sur un jour, une semaine ou un mois : l'agrandir.
+  l'heure actuelle. Clic sur une icône : ce jour dans la chronique ; clic sur une date, sous les lignes :
+  agrandir ce jour, cette semaine ou ce mois.
 - **Graphiques** : niveau moyen (doré, échelle à gauche) et nombre de membres (bleu, à droite) au fil des
   jours, répartition des niveaux, des classes et des races ; pastilles de grades, toutes cochées au
   départ, pour choisir qui compte.
@@ -345,6 +347,7 @@ other language).*
 
 ## Version
 
+`1.44.0` : frise de la guilde : icônes à **liseré vert** (arrivées, promotions, en haut) ou **rouge** (départs, rétrogradations, en bas) à la place des flèches ; **clic sur une ligne pour l'agrandir** (niveaux : tous les noms et niveaux) ; les noms ne couvrent plus les courbes ; les dates s'ouvrent par un clic sous les lignes.
 `1.43.0` : frise de la guilde : **arrivées et départs en flèches** au-dessus et au-dessous de la ligne (promotions et rétrogradations dans une piste **Grades**), **courbe de niveau de chaque personnage** ; **Tous** montre les mêmes événements que les autres échelles, par semaine (par mois si l'historique est long), sans icônes qui se chevauchent ; invitations seulement dans la chronique ; infobulle des statistiques au thème Polypode (autres infobulles : Polypode 2.40.0).
 `1.42.0` : **frise de la guilde** refaite : une piste par type d'événement sur toute la hauteur, un groupe par jour et par piste en Semaine et en Mois, textes sur deux lignes (qui, quoi) gardés dans le cadre, jour actuel et week-ends teintés ; dessin fait une fois la page affichée (frise mal placée en venant d'un autre onglet).
 `1.41.0` : le **temps de jeu** du jeu (`/played`) de chaque personnage, relevé par Polypode Data, est gardé dans le journal (`playtimes`) pour la fiche des personnages du site Histoire.

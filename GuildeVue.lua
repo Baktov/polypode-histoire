@@ -16,15 +16,14 @@ local H, F = ns.H, ns.F -- outils de Histoire.lua et de Frise.lua (chargés avan
 --   Graphiques : grades à cocher, niveau moyen et nombre de membres au fil des jours, répartitions.
 -- Fait = { kind, day, time, stamp, timeText, note, text, icon, weight, lane, title, short } ; stamp faux :
 -- seul le jour est connu ; lane, title, short : piste et textes courts de la frise (qui, quoi) ; lane nil :
--- pas dans la frise (invitations) ; up : flèche vers le haut ; from, level, class : courbes de niveau. Au contraire du site, la courbe compte les membres et les grades réels de chaque jour.
+-- pas dans la frise (invitations) ; up : moitié haute de sa piste ; from, level, class : courbes de niveau. Au contraire du site, la courbe compte les membres et les grades réels de chaque jour.
 
 local CLUSTER_PX, LABEL_PX, LABEL_MIN = 30, 110, 44 -- LABEL_MIN : colonne plus étroite, pas de texte
 local ICON, BIG_ICON, LANE_ICON = 22, 30, 16
 local AXIS_H = 18 -- dates, sous les pistes
 local NAMES_MAX = 0.25 -- colonne des noms des pistes : part de la largeur, au plus
-local NAMES_MIN = 100 -- colonne moins large : les flèches ne portent que leur nombre
 local WEEK_MIN = 26 -- « Tous » : semaines plus étroites, une colonne par mois
-local GREEN, RED = { 0.45, 0.85, 0.4 }, { 0.92, 0.42, 0.36 } -- flèches : arrivées, départs
+local GREEN, RED = { 0.45, 0.85, 0.4 }, { 0.92, 0.42, 0.36 } -- liserés : arrivées, départs
 local TOOLTIP_MAX = 12
 local GOLD, BLUE = { 1, 0.82, 0.2 }, { 0.4, 0.7, 1 }
 local MAX_LEVEL = H.IS_RETAIL and 90 or 60
@@ -675,13 +674,13 @@ end
 -- FRISE -------------------------------------------------------------------------------------------
 
 -- Une piste par type de fait (fact.lane), de haut en bas ; seules celles qui ont des faits sont montrées.
--- share : part de la hauteur ; draw : « updown » (up au-dessus du milieu, down en dessous, en flèches),
+-- share : part de la hauteur ; draw : « updown » (up au-dessus du milieu, down en dessous),
 -- « levels » (une courbe par personnage), sinon icônes ; count : nombre écrit pour un groupe.
 local LANES = {
-	{ key = "membre", label = L["Membres"], icon = ICONS.membre, share = 1.7, draw = "updown",
+	{ key = "membre", label = L["Membres"], icon = ICONS.membre, share = 2, draw = "updown",
 		up = L["%d arrivées"], down = L["%d départs"] },
 	{ key = "niveau", label = L["Niveaux"], icon = ICONS.niveau, share = 2, draw = "levels", count = L["%d niveaux"] },
-	{ key = "grade", label = L["Grades"], icon = ICONS.grade, share = 1.4, draw = "updown",
+	{ key = "grade", label = L["Grades"], icon = ICONS.grade, share = 1.8, draw = "updown",
 		up = L["%d promotions"], down = L["%d rétrogradations"] },
 	{ key = "hautfait", label = L["Hauts faits"], icon = ICONS.hautfait, share = 1, count = L["%d hauts faits"] },
 	{ key = "sortie", label = L["Sorties"], icon = ICONS.party, share = 1, count = L["%d sorties"] },
@@ -875,19 +874,57 @@ local function BuildTimeline(page)
 	local sample = area:CreateFontString(nil, "OVERLAY", Font("GameFontHighlightSmall")) -- hauteur d'une ligne
 	sample:SetAlpha(0)
 	sample:SetPoint("TOPLEFT")
-	-- Zones cliquables, une par colonne : ouvrent son jour, sa semaine ou son mois.
+	-- Dates, sous les pistes : un clic ouvre le jour, la semaine ou le mois ; toute la colonne s'éclaire.
+	local function Hint(button, text)
+		button:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT", self:GetWidth())
+			GameTooltip:AddLine(type(text) == "function" and text() or text, 1, 1, 1)
+			H.ShowTooltip()
+		end)
+		button:SetScript("OnLeave", GameTooltip_Hide)
+	end
 	local zones = Pool(function()
 		local zone = CreateFrame("Button", nil, area)
 		zone:SetFrameLevel(area:GetFrameLevel() + 1)
-		local hover = zone:CreateTexture(nil, "HIGHLIGHT")
-		hover:SetAllPoints()
-		hover:SetColorTexture(1, 1, 1, 0.05)
+		zone.hover = zone:CreateTexture(nil, "HIGHLIGHT")
+		zone.hover:SetPoint("BOTTOMLEFT")
+		zone.hover:SetPoint("BOTTOMRIGHT")
+		zone.hover:SetColorTexture(1, 1, 1, 0.07)
 		zone:SetScript("OnClick", function(self)
 			friseState.anchor = self.day
 			friseState.scale = self.scale
 			Render()
 		end)
+		Hint(zone, L["Clic : agrandir ces dates."])
 		return zone
+	end)
+	-- Pistes : un clic agrandit la piste à toute la hauteur, un autre les remet toutes. Infobulle sur le
+	-- nom seulement (laneTitles), pour ne pas gêner la lecture de la piste.
+	local function ToggleLane(self)
+		friseState.lane = friseState.lane ~= self.lane and self.lane or nil
+		GameTooltip:Hide()
+		Render()
+	end
+	local laneRows = Pool(function()
+		local row = CreateFrame("Button", nil, area)
+		row:SetFrameLevel(area:GetFrameLevel() + 1)
+		local hover = row:CreateTexture(nil, "HIGHLIGHT")
+		hover:SetAllPoints()
+		hover:SetColorTexture(1, 1, 1, 0.04)
+		row:SetScript("OnClick", ToggleLane)
+		return row
+	end)
+	local laneTitles = Pool(function()
+		local title = CreateFrame("Button", nil, area)
+		title:SetFrameLevel(area:GetFrameLevel() + 2)
+		local hover = title:CreateTexture(nil, "HIGHLIGHT")
+		hover:SetAllPoints()
+		hover:SetColorTexture(1, 1, 1, 0.06)
+		title:SetScript("OnClick", ToggleLane)
+		Hint(title, function()
+			return friseState.lane and L["Clic : revenir à toutes les lignes."] or L["Clic : agrandir cette ligne."]
+		end)
+		return title
 	end)
 	-- Survol et clic d'un élément qui montre un groupe (button.cluster).
 	local function Interactive(button)
@@ -913,7 +950,7 @@ local function BuildTimeline(page)
 			OpenDay(self.cluster.main)
 		end)
 	end
-	-- Surfaces sensibles des flèches et des points.
+	-- Surfaces sensibles des points des courbes.
 	local hits = Pool(function()
 		local hit = CreateFrame("Button", nil, area)
 		hit:SetFrameLevel(area:GetFrameLevel() + 4)
@@ -977,56 +1014,83 @@ local function BuildTimeline(page)
 		hit:SetSize(math.max(1, w), math.max(1, h))
 	end
 
-	-- Flèches de part et d'autre du milieu, d'autant plus longues qu'il y a de faits ; à côté, le
-	-- nombre et les noms s'il y a la place, sinon le nombre au bout.
-	local function DrawUpDown(lane, items, top, height, lineH, width)
-		local middle, half = top + height / 2, height / 2 - 4
-		local groups, most = {}, 1
-		for _, up in ipairs({ true, false }) do
-			local side = {}
-			for _, item in ipairs(items) do
-				if (item.fact.up and true or false) == up then
-					side[#side + 1] = item
-				end
-			end
-			groups[up] = Clusters(side, up and lane.up or lane.down)
-			for _, cluster in ipairs(groups[up]) do
-				most = math.max(most, #cluster.items)
-			end
+	-- Une icône par groupe, toutes à la même hauteur ; dessous, ses lignes de texte, ou le nombre si la
+	-- colonne est étroite. color : liseré de couleur (arrivées, départs) et icône de la piste.
+	local function DrawIcons(lane, items, top, height, lineH, left, right, count, color)
+		if #items == 0 then
+			return
 		end
-		for up, clusters in pairs(groups) do
-			local sign, color = up and -1 or 1, up and GREEN or RED
-			for i, cluster in ipairs(clusters) do
-				local column, following = cluster.column, clusters[i + 1]
-				local limit = column and column.x + column.w or following and following.x - 8 or width
-				local x = column and column.w >= NAMES_MIN and column.x + 13 or cluster.x
-				local textW = limit - x - 14
-				local lines = {}
-				if textW >= NAMES_MIN - 27 and half >= lineH then
-					lines = ClusterLines(cluster, math.floor(half / lineH))
-				end
-				local number = #lines == 0 and #cluster.items > 1 and half >= lineH + 8
-				local room = math.max(6, half - 3 - (number and lineH or 0))
-				local tip = middle + sign * (3 + math.max(math.min(room, 12), room * math.sqrt(#cluster.items / most)))
-				Segment(x, middle + sign * 3, x, tip, 3, color)
-				local head = math.min(5, math.abs(tip - middle) / 2)
-				Segment(x - head, tip - sign * head, x, tip, 3, color)
-				Segment(x + head, tip - sign * head, x, tip, 3, color)
-				if number then
-					Text(texts, #cluster.items, x, up and tip - lineH - 1 or tip + 2, nil, "CENTER")
-				end
-				local y = up and middle - 3 - #lines * lineH or middle + 3
-				for n, line in ipairs(lines) do
-					Text(n == 1 and texts or dimTexts, line, x + 12, y + (n - 1) * lineH, textW, "LEFT")
-				end
-				local hitX = column and column.x or x - 9
-				Hit(cluster, hitX, up and middle - half or middle, (column or #lines > 0) and limit - hitX or 18, half)
+		local columnW = items[1].column and items[1].column.w
+		for _, item in ipairs(items) do
+			columnW = columnW and math.min(columnW, item.column.w)
+		end
+		local edge = color and 2 or 1
+		local icon = height >= BIG_ICON + 2 * lineH + 12 and BIG_ICON or ICON
+		icon = math.max(8, math.min(icon, height - 4 - 2 * edge, columnW and columnW - 2 * edge - 1 or icon))
+		local labelW = math.floor(columnW and columnW - 6 or LABEL_PX - 6)
+		local max = math.max(0, math.floor((height - icon - 5 - 2 * edge) / lineH))
+		if friseState.lane ~= lane.key then
+			max = math.min(5, max)
+		end
+		local clusters, lastRight, most = Clusters(items, count), -math.huge, 0
+		for _, cluster in ipairs(clusters) do
+			cluster.iconX = math.max(left + icon / 2 + edge, math.min(right - icon / 2 - edge, cluster.x))
+			cluster.labelX = math.max(left + labelW / 2 + 2, math.min(right - labelW / 2 - 2, cluster.iconX))
+			cluster.lines = {}
+			if labelW >= LABEL_MIN and max > 0 and cluster.labelX - labelW / 2 >= lastRight + 4 then
+				cluster.lines = ClusterLines(cluster, max)
+				lastRight = cluster.labelX + labelW / 2
+			end
+			cluster.below = #cluster.lines == 0 and #cluster.items > 1 and max > 0
+			most = math.max(most, #cluster.lines, cluster.below and 1 or 0)
+		end
+		local y = top + math.max(1 + edge, (height - icon - 2 * edge - most * lineH) / 2)
+		for _, cluster in ipairs(clusters) do
+			local marker = markers.Acquire()
+			marker.cluster = cluster
+			marker:SetSize(icon, icon)
+			marker:ClearAllPoints()
+			marker:SetPoint("TOP", area, "TOPLEFT", cluster.iconX, -y)
+			marker.border:ClearAllPoints()
+			marker.border:SetPoint("TOPLEFT", -edge, edge)
+			marker.border:SetPoint("BOTTOMRIGHT", edge, -edge)
+			if color then
+				marker.border:SetColorTexture(color[1], color[2], color[3], 1)
+			else
+				marker.border:SetColorTexture(0, 0, 0, 0.9)
+			end
+			H.SetIcon(marker.icon, color and lane.icon or cluster.main.icon)
+			local many = #cluster.items > 1
+			marker.badge:SetText(many and #cluster.lines == 0 and not cluster.below and icon >= 14 and #cluster.items or "")
+			local textY = y + icon + edge + 1
+			if cluster.below then
+				Text(texts, #cluster.items, cluster.iconX, textY, nil, "CENTER")
+			end
+			for n, line in ipairs(cluster.lines) do
+				Text(n == 1 and texts or dimTexts, line, cluster.labelX, textY + (n - 1) * lineH, labelW, "CENTER")
 			end
 		end
 	end
 
-	-- Une courbe par personnage, à la couleur de sa classe ; nom et niveau au bout s'il y a la place.
-	local function DrawLevels(lane, items, top, height, lineH, left, width, X, merge)
+	-- Deux moitiés : au-dessus du milieu, liseré vert (arrivées, promotions) ; en dessous, rouge.
+	local function DrawUpDown(lane, items, top, height, lineH, left, right)
+		local up, down = {}, {}
+		for _, item in ipairs(items) do
+			table.insert(item.fact.up and up or down, item)
+		end
+		Rect(left, top + height / 2, right - left, 1, 3, 1, 1, 1, 0.1)
+		DrawIcons(lane, up, top, height / 2, lineH, left, right, lane.up, GREEN)
+		DrawIcons(lane, down, top + height / 2, height / 2, lineH, left, right, lane.down, RED)
+	end
+
+	-- Une courbe par personnage, à la couleur de sa classe. Piste ordinaire : nom et niveau au bout, là où
+	-- ils ne couvrent ni une courbe ni un autre nom. Piste agrandie : tous les noms dans une colonne à
+	-- droite (de right à width), reliés à leur courbe, graduations et niveau de chaque point.
+	local function DrawLevels(lane, items, top, height, lineH, left, right, width, X, merge)
+		if #items == 0 then
+			return
+		end
+		local zoomed = friseState.lane == lane.key
 		local curves = LevelCurves(items, function(fact)
 			return X(F.DayStart(fact.day))
 		end, merge)
@@ -1039,28 +1103,49 @@ local function BuildTimeline(page)
 		if high - low < 4 then -- une seule montée ne remplit pas toute la piste
 			low, high = math.max(1, low - 2), high + 2
 		end
-		local margin = math.min(12, height / 5)
+		local margin = zoomed and lineH + 8 or math.min(12, height / 5)
+		local perLevel = (height - 2 * margin) / (high - low)
 		local function Y(level)
-			return top + height - margin - (level - low) / (high - low) * (height - 2 * margin)
+			return top + height - margin - (level - low) * perLevel
 		end
-		-- Repères de niveau : en haut et en bas de la piste.
-		for _, level in ipairs({ low, high }) do
-			Rect(left, Y(level), width - left, 1, 3, 1, 1, 1, 0.07)
-			if height >= 4 * lineH then
-				Text(dimTexts, level, left + 3, Y(level) - (level == low and lineH or -2), nil, "LEFT")
+		-- Repères de niveau : tous les 1, 2, 5, 10... (agrandie), sinon en haut et en bas de la piste.
+		local marks = { low, high }
+		if zoomed then
+			local step = 20
+			for _, candidate in ipairs({ 1, 2, 5, 10 }) do
+				if candidate * perLevel >= 2.5 * lineH then
+					step = candidate
+					break
+				end
+			end
+			marks = {}
+			for level = math.ceil(low / step) * step, high, step do
+				marks[#marks + 1] = level
 			end
 		end
-		local points = {}
+		for _, level in ipairs(marks) do
+			Rect(left, Y(level), right - left, 1, 3, 1, 1, 1, 0.07)
+			if zoomed or height >= 4 * lineH then
+				Text(dimTexts, level, left + 3, Y(level) - ((zoomed or level == low) and lineH or -2), nil, "LEFT")
+			end
+		end
+		-- busy : points relevés le long des courbes, que les noms évitent.
+		local points, busy = {}, {}
 		for _, curve in ipairs(curves) do
 			local previous
 			for _, point in ipairs(curve.points) do
 				local y = Y(point.level)
 				if previous then
 					Segment(previous.x, previous.y, point.x, y, 2, curve.color, 0.9)
+					local steps = math.max(1, math.ceil(math.abs(point.x - previous.x) / 8))
+					for i = 0, steps do
+						busy[#busy + 1] = { x = previous.x + (point.x - previous.x) * i / steps,
+							y = previous.y + (y - previous.y) * i / steps }
+					end
 				end
 				previous = { x = point.x, y = y }
 				if point.items then
-					points[#points + 1] = { x = point.x, y = y, items = point.items, color = curve.color }
+					points[#points + 1] = { x = point.x, y = y, level = point.level, items = point.items, color = curve.color }
 				end
 			end
 		end
@@ -1074,33 +1159,73 @@ local function BuildTimeline(page)
 					return false
 				end
 			end
-			return true
-		end
-		for _, curve in ipairs(curves) do
-			local last = curve.points[#curve.points]
-			local label = Text(texts, curve.name .. " " .. last.level, 0, 0, nil, "LEFT")
-			local w = math.min(label:GetStringWidth() + 4, 170)
-			local x, offsets = last.x + 9, { 0, -1, 1, -2, 2 }
-			if x + w > width then
-				x, offsets = last.x - 9 - w, { -1, 1, -2, 2 } -- à gauche : pas sur sa propre courbe
-			end
-			local found
-			if x >= left and height >= 5 * lineH then -- piste basse : les noms couvriraient les courbes
-				for _, offset in ipairs(offsets) do
-					local y = Y(last.level) - lineH / 2 + offset * lineH
-					if Free(x, y, w) then
-						found = y
-						break
-					end
+			for _, point in ipairs(not zoomed and busy or {}) do
+				if point.x > x - 4 and point.x < x + w + 4 and point.y > y - 1 and point.y < y + lineH + 1 then
+					return false
 				end
 			end
-			if found then
-				placed[#placed + 1] = { x = x, y = found, w = w }
-				label:SetWidth(w)
-				label:ClearAllPoints()
-				label:SetPoint("TOPLEFT", area, "TOPLEFT", x, -found)
-			else
-				label:Hide() -- pas de place : le nom reste au survol des points
+			return true
+		end
+		if zoomed then
+			-- Noms du plus haut niveau au plus bas, écartés pour ne pas se toucher.
+			local shown = math.min(#curves, math.max(1, math.floor((height - 4) / lineH)))
+			if shown < #curves then
+				shown = math.max(1, shown - 1)
+			end
+			local rows = shown + (shown < #curves and 1 or 0)
+			local spots, y = {}, top + 2
+			for i = 1, shown do
+				local path = curves[i].points
+				y = math.max(y, Y(path[#path].level) - lineH / 2)
+				spots[i] = y
+				y = y + lineH
+			end
+			local limit = top + height - 2 - (rows - shown) * lineH
+			for i = shown, 1, -1 do
+				limit = math.min(limit - lineH, spots[i])
+				spots[i] = limit
+			end
+			for i = 1, shown do
+				local curve = curves[i]
+				local last = curve.points[#curve.points]
+				Segment(last.x, Y(last.level), right + 8, spots[i] + lineH / 2, 1, curve.color, 0.3)
+				Text(texts, curve.name .. " " .. last.level, right + 11, spots[i], width - right - 12, "LEFT")
+			end
+			if rows > shown then
+				Text(dimTexts, L["et %d de plus"]:format(#curves - shown), right + 11, top + height - 2 - lineH,
+					width - right - 12, "LEFT")
+			end
+			for _, point in ipairs(points) do
+				if Free(point.x - 9, point.y - 5 - lineH, 18) then
+					placed[#placed + 1] = { x = point.x - 9, y = point.y - 5 - lineH, w = 18 }
+					Text(dimTexts, point.level, point.x, point.y - 5 - lineH, nil, "CENTER")
+				end
+			end
+		else
+			for _, curve in ipairs(curves) do
+				local last = curve.points[#curve.points]
+				local label = Text(texts, curve.name .. " " .. last.level, 0, 0, nil, "LEFT")
+				local w = math.min(label:GetStringWidth() + 4, 170)
+				local found, x
+				for _, try in ipairs({ last.x + 9, last.x - 9 - w }) do
+					if not found and try >= left and try + w <= right then
+						for _, offset in ipairs({ 0, -0.7, 0.7 }) do
+							local y = Y(last.level) - lineH / 2 + offset * lineH
+							if Free(try, y, w) then
+								found, x = y, try
+								break
+							end
+						end
+					end
+				end
+				if found then
+					placed[#placed + 1] = { x = x, y = found, w = w }
+					label:SetWidth(w)
+					label:ClearAllPoints()
+					label:SetPoint("TOPLEFT", area, "TOPLEFT", x, -found)
+				else
+					label:Hide() -- pas de place : le nom est au survol des points et dans la piste agrandie
+				end
 			end
 		end
 		-- Points ; l'infobulle d'un point donne aussi ceux qui le touchent (équipe qui monte ensemble).
@@ -1125,45 +1250,9 @@ local function BuildTimeline(page)
 		end
 	end
 
-	-- Une icône par groupe ; dessous, ses lignes de texte, ou le nombre si la colonne est étroite.
-	local function DrawIcons(lane, items, top, height, lineH, left, width)
-		local columnW = items[1].column and items[1].column.w
-		for _, item in ipairs(items) do
-			columnW = columnW and math.min(columnW, item.column.w)
-		end
-		local icon = height >= BIG_ICON + 2 * lineH + 12 and BIG_ICON or ICON
-		icon = math.max(8, math.min(icon, height - 4, columnW and columnW - 2 or icon))
-		local labelW = math.floor(columnW and columnW - 6 or LABEL_PX - 6)
-		local max = math.max(0, math.min(5, math.floor((height - icon - 5) / lineH)))
-		local lastRight = -math.huge
-		for _, cluster in ipairs(Clusters(items, lane.count)) do
-			local x = math.max(left + icon / 2 + 1, math.min(width - icon / 2 - 1, cluster.x))
-			local labelX = math.max(left + labelW / 2 + 2, math.min(width - labelW / 2 - 2, x))
-			local lines, many = {}, #cluster.items > 1
-			if labelW >= LABEL_MIN and max > 0 and labelX - labelW / 2 >= lastRight + 4 then
-				lines = ClusterLines(cluster, max)
-				lastRight = labelX + labelW / 2
-			end
-			local below = #lines == 0 and many and max > 0
-			local y = top + math.max(2, (height - icon - 2 - math.max(#lines, below and 1 or 0) * lineH) / 2)
-			local marker = markers.Acquire()
-			marker.cluster = cluster
-			marker:SetSize(icon, icon)
-			marker:ClearAllPoints()
-			marker:SetPoint("TOP", area, "TOPLEFT", x, -y)
-			H.SetIcon(marker.icon, cluster.main.icon)
-			marker.badge:SetText(#lines == 0 and many and not below and icon >= 14 and #cluster.items or "")
-			if below then
-				Text(texts, #cluster.items, x, y + icon + 2, nil, "CENTER")
-			end
-			for n, line in ipairs(lines) do
-				Text(n == 1 and texts or dimTexts, line, labelX, y + icon + 2 + (n - 1) * lineH, labelW, "CENTER")
-			end
-		end
-	end
-
 	local function Draw()
-		for _, pool in ipairs({ rects, segments, tickTexts, texts, dimTexts, laneIcons, laneNames, zones, hits, markers }) do
+		for _, pool in ipairs({ rects, segments, tickTexts, texts, dimTexts, laneIcons, laneNames, zones, laneRows,
+			laneTitles, hits, markers }) do
 			pool.Release()
 		end
 		local scale = friseState.scale
@@ -1201,12 +1290,16 @@ local function BuildTimeline(page)
 			end
 		end
 		for _, lane in ipairs(LANES) do
-			if byLane[lane.key] then
+			if friseState.lane == lane.key then -- agrandie : seule, même vide sur cette période
+				byLane[lane.key] = byLane[lane.key] or {}
+				lanes, shares = { lane }, lane.share
+				break
+			elseif not friseState.lane and byLane[lane.key] then
 				lanes[#lanes + 1] = lane
 				shares = shares + lane.share
 			end
 		end
-		none:SetShown(#lanes == 0)
+		none:SetShown(#lanes == 0 or (friseState.lane and #byLane[friseState.lane] == 0) or false)
 
 		-- Colonne des noms : à la mesure du plus long, au plus NAMES_MAX de la largeur.
 		local left = 0
@@ -1218,12 +1311,26 @@ local function BuildTimeline(page)
 			names[i] = text
 			left = math.max(left, math.ceil(text:GetStringWidth()) + LANE_ICON + 14)
 		end
+		if friseState.lane then
+			sample:SetText(L["Tout afficher"])
+			left = math.max(left, math.ceil(sample:GetStringWidth()) + LANE_ICON + 14)
+		end
 		left = math.min(left, math.floor(width * NAMES_MAX))
+		-- Niveaux agrandis : colonne des personnages à droite.
+		local right = width
+		if friseState.lane == "niveau" and #byLane.niveau > 0 then
+			local widest = 0
+			for _, item in ipairs(byLane.niveau) do
+				sample:SetText(item.fact.title .. " " .. item.fact.level)
+				widest = math.max(widest, sample:GetStringWidth())
+			end
+			right = width - math.min(math.ceil(widest) + 16, math.floor(width * 0.3))
+		end
 
-		local columns, monthly = Columns(scale, period, width - left)
+		local columns, monthly = Columns(scale, period, right - left)
 		local span = math.max(1, period.stop - period.start)
 		local function X(time)
-			return left + math.max(0, math.min(1, (time - period.start) / span)) * (width - left)
+			return left + math.max(0, math.min(1, (time - period.start) / span)) * (right - left)
 		end
 		local bottom = height - AXIS_H
 		local lastLabel = -math.huge
@@ -1233,7 +1340,7 @@ local function BuildTimeline(page)
 				local text = tickTexts.Acquire()
 				text:SetText(label)
 				local half = text:GetStringWidth() / 2
-				labelX = math.max(left + half, math.min(width - half, labelX))
+				labelX = math.max(left + half, math.min(right - half, labelX))
 				if labelX - half < lastLabel + 6 then
 					text:Hide() -- toucherait la précédente
 				else
@@ -1276,8 +1383,9 @@ local function BuildTimeline(page)
 			zone.day = day
 			zone.scale = monthly and "mois" or scale == "semaine" and "jour" or "semaine"
 			zone:ClearAllPoints()
-			zone:SetPoint("TOPLEFT", column.x, 0)
+			zone:SetPoint("TOPLEFT", column.x, -bottom)
 			zone:SetPoint("BOTTOMRIGHT", area, "BOTTOMLEFT", column.x + math.max(1, column.w), 0)
+			zone.hover:SetHeight(height)
 		end
 
 		-- Les pistes se partagent la hauteur, selon leur part.
@@ -1297,6 +1405,16 @@ local function BuildTimeline(page)
 			names[i]:ClearAllPoints()
 			names[i]:SetPoint("LEFT", laneIcon, "RIGHT", 5, 0)
 			names[i]:SetWidth(math.max(1, left - LANE_ICON - 11))
+			if friseState.lane then
+				Text(dimTexts, L["Tout afficher"], LANE_ICON + 7, top + laneH / 2 + lineH / 2 + 2, left - LANE_ICON - 11, "LEFT")
+			end
+			for pool, w in pairs({ [laneRows] = width, [laneTitles] = left }) do
+				local button = pool.Acquire()
+				button.lane = lane.key
+				button:ClearAllPoints()
+				button:SetPoint("TOPLEFT", area, "TOPLEFT", 0, -top)
+				button:SetSize(w, laneH)
+			end
 
 			local items = byLane[lane.key]
 			for _, item in ipairs(items) do
@@ -1318,12 +1436,11 @@ local function BuildTimeline(page)
 				return a.fact.text < b.fact.text
 			end)
 			if lane.draw == "updown" then
-				Rect(left, top + laneH / 2, width - left, 1, 3, 1, 1, 1, 0.1)
-				DrawUpDown(lane, items, top, laneH, lineH, width)
+				DrawUpDown(lane, items, top, laneH, lineH, left, right)
 			elseif lane.draw == "levels" then
-				DrawLevels(lane, items, top, laneH, lineH, left, width, X, scale == "tous")
+				DrawLevels(lane, items, top, laneH, lineH, left, right, width, X, scale == "tous")
 			else
-				DrawIcons(lane, items, top, laneH, lineH, left, width)
+				DrawIcons(lane, items, top, laneH, lineH, left, right, lane.count)
 			end
 			top = top + laneH
 		end
