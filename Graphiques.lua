@@ -222,9 +222,7 @@ local function CreatePlot(canvas)
 		return line
 	end)
 	plot.lines = G.Pool(function()
-		local line = plot:CreateLine(nil, "ARTWORK")
-		line:SetThickness(2)
-		return line
+		return H.CreateSmoothLine(plot)
 	end)
 	plot.columns = G.Pool(function()
 		return plot:CreateTexture(nil, "ARTWORK")
@@ -343,7 +341,7 @@ local function BuildPage()
 		local function Segment(color, x1, y1, x2, y2)
 			if x1 ~= x2 or y1 ~= y2 then
 				local line = plot.lines.Acquire()
-				line:SetColorTexture(color[1], color[2], color[3], 0.95)
+				line:SetVertexColor(color[1], color[2], color[3], 0.95)
 				line:SetStartPoint("BOTTOMLEFT", plot, x1, y1)
 				line:SetEndPoint("BOTTOMLEFT", plot, x2, y2)
 			end

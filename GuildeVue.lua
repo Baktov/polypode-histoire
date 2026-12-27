@@ -23,6 +23,7 @@ local ICON, BIG_ICON, LANE_ICON = 22, 30, 16
 local AXIS_H = 18 -- dates, sous les pistes
 local NAMES_MAX = 0.25 -- colonne des noms des pistes : part de la largeur, au plus
 local WEEK_MIN = 26 -- « Tous » : semaines plus étroites, une colonne par mois
+local DARK = { 0.08, 0.06, 0.04 } -- contour des points
 local GREEN, RED = { 0.45, 0.85, 0.4 }, { 0.92, 0.42, 0.36 } -- liserés : arrivées, départs
 local TOOLTIP_MAX = 12
 local GOLD, BLUE = { 1, 0.82, 0.2 }, { 0.4, 0.7, 1 }
@@ -855,7 +856,10 @@ local function BuildTimeline(page)
 		return area:CreateTexture(nil, "BACKGROUND")
 	end)
 	local segments = Pool(function()
-		return area:CreateLine(nil, "ARTWORK")
+		return H.CreateSmoothLine(area)
+	end)
+	local levelDots = Pool(function()
+		return H.CreateDot(area, 8)
 	end)
 	local tickTexts = TextPool(area, "GameFontDisableSmall")
 	local texts, dimTexts = TextPool(area, "GameFontHighlightSmall"), TextPool(area, "GameFontDisableSmall")
@@ -991,10 +995,18 @@ local function BuildTimeline(page)
 	end
 	local function Segment(x1, y1, x2, y2, thickness, color, alpha)
 		local line = segments.Acquire()
-		line:SetThickness(thickness)
-		line:SetColorTexture(color[1], color[2], color[3], alpha or 1)
+		line:SetThickness(thickness * 2) -- la moitié de la texture (H.CreateSmoothLine)
+		line:SetVertexColor(color[1], color[2], color[3], alpha or 1)
 		line:SetStartPoint("TOPLEFT", area, x1, -y1)
 		line:SetEndPoint("TOPLEFT", area, x2, -y2)
+	end
+	local function Dot(x, y, size, layer, color)
+		local dot = levelDots.Acquire()
+		dot:SetDrawLayer("ARTWORK", layer)
+		dot:SetVertexColor(color[1], color[2], color[3], 1)
+		dot:SetSize(size, size)
+		dot:ClearAllPoints()
+		dot:SetPoint("CENTER", area, "TOPLEFT", x, -y)
 	end
 	-- Texte calé à gauche (x : bord gauche) ou centré (x : milieu) ; width nil : largeur naturelle.
 	local function Text(pool, text, x, y, width, justify)
@@ -1230,8 +1242,8 @@ local function BuildTimeline(page)
 		end
 		-- Points ; l'infobulle d'un point donne aussi ceux qui le touchent (équipe qui monte ensemble).
 		for _, point in ipairs(points) do
-			Rect(point.x - 4, point.y - 4, 8, 8, 6, 0, 0, 0, 0.8)
-			Rect(point.x - 3, point.y - 3, 6, 6, 7, point.color[1], point.color[2], point.color[3], 1)
+			Dot(point.x, point.y, 9, 1, DARK)
+			Dot(point.x, point.y, 6, 2, point.color)
 			local near = {}
 			for _, other in ipairs(points) do
 				if math.abs(other.x - point.x) <= 7 and math.abs(other.y - point.y) <= 7 then
@@ -1251,7 +1263,7 @@ local function BuildTimeline(page)
 	end
 
 	local function Draw()
-		for _, pool in ipairs({ rects, segments, tickTexts, texts, dimTexts, laneIcons, laneNames, zones, laneRows,
+		for _, pool in ipairs({ rects, segments, levelDots, tickTexts, texts, dimTexts, laneIcons, laneNames, zones, laneRows,
 			laneTitles, hits, markers }) do
 			pool.Release()
 		end
@@ -1698,14 +1710,10 @@ local function BuildCharts(page)
 		return line
 	end)
 	local lines = Pool(function()
-		local line = plot:CreateLine(nil, "ARTWORK")
-		line:SetThickness(2)
-		return line
+		return H.CreateSmoothLine(plot)
 	end)
 	local dots = Pool(function()
-		local dot = plot:CreateTexture(nil, "OVERLAY")
-		dot:SetSize(5, 5)
-		return dot
+		return H.CreateDot(plot, 6)
 	end)
 	local waiting = plot:CreateFontString(nil, "OVERLAY", Font("GameFontDisable"))
 	waiting:SetPoint("BOTTOMLEFT", 10, 6)
@@ -1798,13 +1806,13 @@ local function BuildCharts(page)
 				local y = (point[field] - low) / (high - low) * CHART_H
 				if previous then
 					local line = lines.Acquire()
-					line:SetColorTexture(color[1], color[2], color[3], 0.95)
+					line:SetVertexColor(color[1], color[2], color[3], 0.95)
 					line:SetStartPoint("BOTTOMLEFT", plot, previous.x, previous.y)
 					line:SetEndPoint("BOTTOMLEFT", plot, point.x, y)
 				end
 				if #points <= 31 then
 					local dot = dots.Acquire()
-					dot:SetColorTexture(color[1], color[2], color[3], 1)
+					dot:SetVertexColor(color[1], color[2], color[3], 1)
 					dot:ClearAllPoints()
 					dot:SetPoint("CENTER", plot, "BOTTOMLEFT", point.x, y)
 				end

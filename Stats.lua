@@ -735,8 +735,7 @@ end
 local function TipLine(i)
 	local line = tip.lines[i]
 	if not line then
-		line = tip.chart:CreateLine(nil, "ARTWORK")
-		line:SetThickness(2)
+		line = ns.H.CreateSmoothLine(tip.chart)
 		tip.lines[i] = line
 	end
 	line:Show()
@@ -746,8 +745,7 @@ end
 local function TipDot(i)
 	local dot = tip.dots[i]
 	if not dot then
-		dot = tip.chart:CreateTexture(nil, "OVERLAY")
-		dot:SetSize(4, 4)
+		dot = ns.H.CreateDot(tip.chart, 5)
 		tip.dots[i] = dot
 	end
 	dot:Show()
@@ -889,7 +887,7 @@ local function ShowStatTip(row, item)
 	local function Segment(x1, y1, x2, y2, r, g, b)
 		nLines = nLines + 1
 		local line = TipLine(nLines)
-		line:SetColorTexture(r, g, b, 0.95)
+		line:SetVertexColor(r, g, b, 0.95)
 		line:SetStartPoint("BOTTOMLEFT", tip.chart, x1, y1)
 		line:SetEndPoint("BOTTOMLEFT", tip.chart, x2, y2)
 	end
@@ -908,7 +906,7 @@ local function ShowStatTip(row, item)
 			end
 			nDots = nDots + 1
 			local dot = TipDot(nDots)
-			dot:SetColorTexture(r, g, b, 1)
+			dot:SetVertexColor(r, g, b, 1)
 			dot:SetPoint("CENTER", tip.chart, "BOTTOMLEFT", x1, y1)
 		end
 		local legend = TipLegend(index)

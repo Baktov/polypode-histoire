@@ -70,6 +70,33 @@ local function SetIcon(texture, name)
 	end
 end
 
+-- Traits et points des courbes : WoW ne lisse pas les bords d'une couleur unie ; ces textures blanches
+-- aux bords fondus, teintées par SetVertexColor, donnent des traits et des ronds nets à tous les angles.
+-- Le trait n'occupe que la moitié de la hauteur de sa texture, d'où l'épaisseur doublée.
+local TEXTURES = "Interface\\AddOns\\Polypode_Histoire\\Textures\\"
+
+local function Unsnap(texture)
+	if texture.SetSnapToPixelGrid then
+		texture:SetSnapToPixelGrid(false)
+		texture:SetTexelSnappingBias(0)
+	end
+	return texture
+end
+
+local function CreateSmoothLine(parent, thickness)
+	local line = Unsnap(parent:CreateLine(nil, "ARTWORK"))
+	line:SetTexture(TEXTURES .. "Trait.tga")
+	line:SetThickness((thickness or 2) * 2)
+	return line
+end
+
+local function CreateDot(parent, size)
+	local dot = Unsnap(parent:CreateTexture(nil, "OVERLAY"))
+	dot:SetTexture(TEXTURES .. "Point.tga")
+	dot:SetSize(size, size)
+	return dot
+end
+
 -- Icône d'une ligne d'événement : celle de son type ; entrée d'instance : celle de son genre
 -- (gouffre, donjon, raid).
 local function SetEventIcon(texture, line)
@@ -1160,7 +1187,7 @@ ns.H = {
 	SessionDurations = SessionDurations,
 	CharName = CharName,
 	DurationText = DurationText,
-	ShowTooltip = ShowTooltip,
+	ShowTooltip = ShowTooltip, CreateSmoothLine = CreateSmoothLine, CreateDot = CreateDot,
 	MakeButton = MakeButton,
 	OpenDay = OpenDay,
 	PATCHES = PATCHES,
