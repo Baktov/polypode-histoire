@@ -12,16 +12,19 @@ local H, F = ns.H, ns.F -- outils de Histoire.lua et de Frise.lua (chargés avan
 -- autre s'il y en a plusieurs (choix de la session). Quatre pages :
 --   Chronique : message du jour, à venir (calendrier), puis les faits jour par jour (Liste.lua) ;
 --   Membres : liste triable (clic sur un titre de colonne) ;
---   Frise : une piste par type de fait, échelles et poids du site (guildfacts.js) ;
+--   Frise : une piste par type de fait (LANES), à toutes les échelles ;
 --   Graphiques : grades à cocher, niveau moyen et nombre de membres au fil des jours, répartitions.
 -- Fait = { kind, day, time, stamp, timeText, note, text, icon, weight, lane, title, short } ; stamp faux :
--- seul le jour est connu ; lane, title, short : piste et textes courts de la frise (qui, quoi). Au contraire du site, la courbe compte les membres et les grades réels de chaque jour.
+-- seul le jour est connu ; lane, title, short : piste et textes courts de la frise (qui, quoi) ; lane nil :
+-- pas dans la frise (invitations) ; up : flèche vers le haut ; from, level, class : courbes de niveau. Au contraire du site, la courbe compte les membres et les grades réels de chaque jour.
 
 local CLUSTER_PX, LABEL_PX, LABEL_MIN = 30, 110, 44 -- LABEL_MIN : colonne plus étroite, pas de texte
 local ICON, BIG_ICON, LANE_ICON = 22, 30, 16
 local AXIS_H = 18 -- dates, sous les pistes
 local NAMES_MAX = 0.25 -- colonne des noms des pistes : part de la largeur, au plus
-local MIN_WEIGHT = { jour = 1, semaine = 1, mois = 3, tous = 6 }
+local NAMES_MIN = 100 -- colonne moins large : les flèches ne portent que leur nombre
+local WEEK_MIN = 26 -- « Tous » : semaines plus étroites, une colonne par mois
+local GREEN, RED = { 0.45, 0.85, 0.4 }, { 0.92, 0.42, 0.36 } -- flèches : arrivées, départs
 local TOOLTIP_MAX = 12
 local GOLD, BLUE = { 1, 0.82, 0.2 }, { 0.4, 0.7, 1 }
 local MAX_LEVEL = H.IS_RETAIL and 90 or 60
@@ -29,7 +32,7 @@ local LOCKPICKING, DEFENSE = "633", "95"
 local ICONS = {
 	membre = "inv_shirt_guildtabard_01", calendrier = "inv_misc_note_06", hautfait = "achievement_general",
 	niveau = "achievement_level_80", metier = "trade_blacksmithing", objet = "inv_misc_bag_10",
-	party = "achievement_dungeon_gloryofthehero", raid = "achievement_boss_ragnaros",
+	grade = "inv_crown_01", party = "achievement_dungeon_gloryofthehero", raid = "achievement_boss_ragnaros",
 }
 
 local panel, tabs, pages, guildButton, emptyText
@@ -109,6 +112,7 @@ local function ReadFacts(entry, history, classes)
 		facts[#facts + 1] = { kind = kind, day = day, time = time, stamp = gap ~= nil and gap <= 86400,
 			timeText = timeText, note = note, text = text, icon = icon, weight = weight,
 			lane = lane, title = title, short = short }
+		return facts[#facts]
 	end
 	-- Journal des membres : temps écoulé à la lecture ; à l'heure près sur un mois, au mois près au-delà.
 	local at = tonumber(entry.at) or GetServerTime()
@@ -125,7 +129,6 @@ local function ReadFacts(entry, history, classes)
 			title, short = Who(p1), L["départ"]
 		elseif kind == "invite" then
 			text = L["%s invite %s"]:format(Who(p1), Who(p2))
-			short = L["invitation"]
 		elseif kind == "remove" then
 			text = L["%s renvoie %s"]:format(Who(p1), Who(p2))
 			short = L["renvoi"]
@@ -137,8 +140,11 @@ local function ReadFacts(entry, history, classes)
 			short = rank or ""
 		end
 		if text then
-			Add("membre", ns.DayOf(time), time, (y > 0 or m > 0) and 30 * 86400 or 3600, text, ICONS.membre,
-				kind == "invite" and 3 or 6, "membre", title, short)
+			local rankChange = kind == "promote" or kind == "demote"
+			local fact = Add("membre", ns.DayOf(time), time, (y > 0 or m > 0) and 30 * 86400 or 3600, text, ICONS.membre,
+				kind == "invite" and 3 or 6,
+				rankChange and "grade" or kind ~= "invite" and "membre" or nil, title, short)
+			fact.up = kind == "join" or kind == "promote"
 		end
 	end
 	for _, line in pairs(entry.news or {}) do
@@ -228,8 +234,10 @@ local function ReadFacts(entry, history, classes)
 		end
 	end
 	for _, up in pairs(levels) do
-		Add("niveau", up.day, up.time, up.gap, L["%s passe au niveau %d (depuis %d)"]:format(Who(up.name), up.level,
+		local fact = Add("niveau", up.day, up.time, up.gap, L["%s passe au niveau %d (depuis %d)"]:format(Who(up.name), up.level,
 			up.from), ICONS.niveau, 3, "niveau", Who(up.name), L["Niv. %s"]:format(up.level))
+		fact.from, fact.level = up.from, up.level
+		fact.class = classes[up.name] or classes[Strip(up.name)]
 	end
 	for _, line in ipairs(entry.calendar or {}) do
 		local _, when, _, _, title = strsplit("~", line)
@@ -667,25 +675,56 @@ end
 -- FRISE -------------------------------------------------------------------------------------------
 
 -- Une piste par type de fait (fact.lane), de haut en bas ; seules celles qui ont des faits sont montrées.
+-- share : part de la hauteur ; draw : « updown » (up au-dessus du milieu, down en dessous, en flèches),
+-- « levels » (une courbe par personnage), sinon icônes ; count : nombre écrit pour un groupe.
 local LANES = {
-	{ key = "membre", label = L["Membres"], icon = ICONS.membre, count = L["%d mouvements"] },
-	{ key = "niveau", label = L["Niveaux"], icon = ICONS.niveau, count = L["%d niveaux"] },
-	{ key = "hautfait", label = L["Hauts faits"], icon = ICONS.hautfait, count = L["%d hauts faits"] },
-	{ key = "sortie", label = L["Sorties"], icon = ICONS.party, count = L["%d sorties"] },
-	{ key = "metier", label = L["Métiers"], icon = ICONS.metier, count = L["%d métiers"] },
-	{ key = "objet", label = L["Objets"], icon = ICONS.objet, count = L["%d objets"] },
-	{ key = "calendrier", label = L["Calendrier"], icon = ICONS.calendrier, count = L["%d rendez-vous"] },
+	{ key = "membre", label = L["Membres"], icon = ICONS.membre, share = 1.7, draw = "updown",
+		up = L["%d arrivées"], down = L["%d départs"] },
+	{ key = "niveau", label = L["Niveaux"], icon = ICONS.niveau, share = 2, draw = "levels", count = L["%d niveaux"] },
+	{ key = "grade", label = L["Grades"], icon = ICONS.grade, share = 1.4, draw = "updown",
+		up = L["%d promotions"], down = L["%d rétrogradations"] },
+	{ key = "hautfait", label = L["Hauts faits"], icon = ICONS.hautfait, share = 1, count = L["%d hauts faits"] },
+	{ key = "sortie", label = L["Sorties"], icon = ICONS.party, share = 1, count = L["%d sorties"] },
+	{ key = "metier", label = L["Métiers"], icon = ICONS.metier, share = 1, count = L["%d métiers"] },
+	{ key = "objet", label = L["Objets"], icon = ICONS.objet, share = 1, count = L["%d objets"] },
+	{ key = "calendrier", label = L["Calendrier"], icon = ICONS.calendrier, share = 1, count = L["%d rendez-vous"] },
 }
 
--- Groupes des faits d'une piste : par jour (byDay : Semaine, Mois ; x = milieu du jour), sinon par faits
--- voisins à moins de CLUSTER_PX (Jour, Tous). Groupe = { x, items, main (le plus lourd), day (si un seul) }.
-local function Clusters(items, byDay)
+-- Colonnes d'une échelle : jours (Semaine, Mois), semaines du lundi (Tous), ou mois si les semaines
+-- feraient moins de WEEK_MIN px ; nil en Jour. Colonne = { startKey, endKey }. En Tous, la période est
+-- élargie à des colonnes entières.
+local function Columns(scale, period, width)
+	if scale == "jour" then
+		return nil
+	end
+	local step, monthly = 1, false
+	if scale == "tous" then
+		step = 7
+		local first = F.Period("semaine", period.startKey).startKey
+		local weeks = (F.DayStart(period.endKey) - F.DayStart(first)) / (7 * 86400)
+		monthly = width / math.max(1, weeks) < WEEK_MIN
+		period.startKey = monthly and period.startKey:sub(1, 7) .. "-01" or first
+	end
+	local columns, day = {}, period.startKey
+	while day < period.endKey do
+		local nextKey = monthly and F.Period("mois", day).endKey or F.AddDays(day, step)
+		columns[#columns + 1] = { startKey = day, endKey = nextKey }
+		day = nextKey
+	end
+	period.endKey = day
+	period.start, period.stop = F.DayStart(period.startKey), F.DayStart(day)
+	return columns, monthly
+end
+
+-- Groupes de faits, déjà triés par x : par colonne (item.column), sinon par faits voisins à moins de
+-- CLUSTER_PX (Jour). Groupe = { x, items, main (le plus lourd), column, day (si un seul), count (format) }.
+local function Clusters(items, count)
 	local clusters = {}
 	for _, item in ipairs(items) do
 		local last, fact = clusters[#clusters], item.fact
 		local same
-		if last and byDay then
-			same = last.day == fact.day
+		if last and item.column then
+			same = last.column == item.column
 		elseif last then
 			same = item.x - last.first <= CLUSTER_PX
 		end
@@ -697,29 +736,75 @@ local function Clusters(items, byDay)
 				last.main = fact
 			end
 		else
-			clusters[#clusters + 1] = { first = item.x, sum = item.x, items = { item }, main = fact, day = fact.day }
+			clusters[#clusters + 1] = { first = item.x, sum = item.x, items = { item }, main = fact, day = fact.day,
+				column = item.column, count = count }
 		end
 	end
 	for _, cluster in ipairs(clusters) do
-		cluster.x = cluster.sum / #cluster.items
+		cluster.x = cluster.column and cluster.column.x + cluster.column.w / 2 or cluster.sum / #cluster.items
 	end
 	return clusters
 end
 
--- Deux lignes sous l'icône : qui et quoi pour un fait seul ; nombre et noms (ou lieux) pour un groupe.
-local function ClusterText(lane, cluster)
+-- Lignes de texte d'un groupe, au plus max : qui et quoi pour un fait seul ; sinon le nombre puis les
+-- noms (ou lieux) distincts, « et n de plus » s'ils ne tiennent pas.
+local function ClusterLines(cluster, max)
+	local lines = {}
 	if #cluster.items == 1 then
-		return cluster.main.title, cluster.main.short
-	end
-	local names, seen = {}, {}
-	for _, item in ipairs(cluster.items) do
-		local title = item.fact.title
-		if not seen[title] then
-			seen[title] = true
-			names[#names + 1] = title
+		lines[1], lines[2] = cluster.main.title, cluster.main.short
+	else
+		lines[1] = cluster.count:format(#cluster.items)
+		local seen = {}
+		for _, item in ipairs(cluster.items) do
+			local title = item.fact.title
+			if not seen[title] then
+				seen[title] = true
+				lines[#lines + 1] = title
+			end
 		end
 	end
-	return lane.count:format(#cluster.items), table.concat(names, ", ")
+	if #lines > max then
+		local hidden = #lines - max + 1
+		for i = #lines, max + 1, -1 do
+			lines[i] = nil
+		end
+		if max >= 3 then
+			lines[max] = L["et %d de plus"]:format(hidden)
+		end
+	end
+	return lines
+end
+
+-- Courbes de niveau : { { name, color, points = { { x, level, items } } } }, un point par fait, un seul
+-- par colonne en Tous. Départ : niveau d'avant le premier fait, au début de son jour.
+local function LevelCurves(items, startX, merge)
+	local curves, byName = {}, {}
+	for _, item in ipairs(items) do
+		local fact = item.fact
+		local curve = byName[fact.title]
+		if not curve then
+			local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[fact.class or ""]
+			curve = { name = fact.title, color = color and { color.r, color.g, color.b } or GOLD,
+				points = { { x = startX(fact), level = fact.from } } }
+			byName[fact.title] = curve
+			curves[#curves + 1] = curve
+		end
+		local last = curve.points[#curve.points]
+		if merge and last.items and last.column == item.column then
+			last.x, last.level = item.x, math.max(last.level, fact.level)
+			last.items[#last.items + 1] = item
+		else
+			curve.points[#curve.points + 1] = { x = item.x, level = fact.level, column = item.column, items = { item } }
+		end
+	end
+	table.sort(curves, function(a, b)
+		local la, lb = a.points[#a.points].level, b.points[#b.points].level
+		if la ~= lb then
+			return la > lb
+		end
+		return a.name < b.name
+	end)
+	return curves
 end
 
 local function BuildTimeline(page)
@@ -739,7 +824,7 @@ local function BuildTimeline(page)
 		local button = H.MakeButton(page, scale.label, scale.key == "semaine" and 62 or 46, function()
 			friseState.scale = scale.key
 			Render()
-		end, L["Échelle de la frise. Plus la période est longue, moins on montre de détails."])
+		end, L["Échelle de la frise : un jour, une semaine, un mois ou toutes les dates connues."])
 		button.scale = scale.key
 		if previous then
 			button:SetPoint("RIGHT", previous, "LEFT", -2, 0)
@@ -770,7 +855,11 @@ local function BuildTimeline(page)
 	local rects = Pool(function()
 		return area:CreateTexture(nil, "BACKGROUND")
 	end)
+	local segments = Pool(function()
+		return area:CreateLine(nil, "ARTWORK")
+	end)
 	local tickTexts = TextPool(area, "GameFontDisableSmall")
+	local texts, dimTexts = TextPool(area, "GameFontHighlightSmall"), TextPool(area, "GameFontDisableSmall")
 	local laneNames = Pool(function()
 		local text = area:CreateFontString(nil, "OVERLAY", Font("GameFontNormalSmall"))
 		text:SetJustifyH("LEFT")
@@ -786,7 +875,7 @@ local function BuildTimeline(page)
 	local sample = area:CreateFontString(nil, "OVERLAY", Font("GameFontHighlightSmall")) -- hauteur d'une ligne
 	sample:SetAlpha(0)
 	sample:SetPoint("TOPLEFT")
-	-- Zones cliquables : un jour (Semaine) ou la semaine de ce jour (Mois).
+	-- Zones cliquables, une par colonne : ouvrent son jour, sa semaine ou son mois.
 	local zones = Pool(function()
 		local zone = CreateFrame("Button", nil, area)
 		zone:SetFrameLevel(area:GetFrameLevel() + 1)
@@ -795,10 +884,44 @@ local function BuildTimeline(page)
 		hover:SetColorTexture(1, 1, 1, 0.05)
 		zone:SetScript("OnClick", function(self)
 			friseState.anchor = self.day
-			friseState.scale = friseState.scale == "mois" and "semaine" or "jour"
+			friseState.scale = self.scale
 			Render()
 		end)
 		return zone
+	end)
+	-- Survol et clic d'un élément qui montre un groupe (button.cluster).
+	local function Interactive(button)
+		button:SetScript("OnEnter", function(self)
+			local items = self.cluster.items
+			GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+			local day = self.cluster.day -- nil : groupe sur plusieurs jours
+			local title = #items > 1 and self.cluster.count:format(#items) or nil
+			GameTooltip:AddLine(title and day and title .. " · " .. DayLabel(day) or title or DayLabel(day))
+			for i = 1, math.min(#items, TOOLTIP_MAX) do
+				local fact = items[i].fact
+				local when = (not day and F.DayShort(fact.day) .. " " or "") .. fact.timeText
+				GameTooltip:AddLine((when ~= "" and "|cff999999" .. when .. "|r  " or "") .. fact.text, 1, 1, 1, true)
+			end
+			if #items > TOOLTIP_MAX then
+				GameTooltip:AddLine(L["et %d de plus"]:format(#items - TOOLTIP_MAX), 0.7, 0.7, 0.7)
+			end
+			GameTooltip:AddLine(L["Clic : ce jour dans la chronique."], 0.7, 0.7, 0.7)
+			H.ShowTooltip()
+		end)
+		button:SetScript("OnLeave", GameTooltip_Hide)
+		button:SetScript("OnClick", function(self)
+			OpenDay(self.cluster.main)
+		end)
+	end
+	-- Surfaces sensibles des flèches et des points.
+	local hits = Pool(function()
+		local hit = CreateFrame("Button", nil, area)
+		hit:SetFrameLevel(area:GetFrameLevel() + 4)
+		local hover = hit:CreateTexture(nil, "HIGHLIGHT")
+		hover:SetAllPoints()
+		hover:SetColorTexture(1, 1, 1, 0.08)
+		Interactive(hit)
+		return hit
 	end)
 	local markers = Pool(function()
 		local marker = CreateFrame("Button", nil, area)
@@ -813,58 +936,250 @@ local function BuildTimeline(page)
 		marker.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 		marker.badge = marker:CreateFontString(nil, "OVERLAY", Font("GameFontNormalSmall"))
 		marker.badge:SetPoint("TOPRIGHT", 5, 4)
-		marker.label = marker:CreateFontString(nil, "OVERLAY", Font("GameFontHighlightSmall"))
-		marker.label:SetWordWrap(false)
-		marker.sub = marker:CreateFontString(nil, "OVERLAY", Font("GameFontDisableSmall"))
-		marker.sub:SetWordWrap(false)
 		marker:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-		marker:SetScript("OnEnter", function(self)
-			local items = self.cluster.items
-			GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-			local day = self.cluster.day -- nil : groupe sur plusieurs jours
-			local title = #items > 1 and self.lane.count:format(#items) or nil
-			GameTooltip:AddLine(title and day and title .. " · " .. DayLabel(day) or title or DayLabel(day))
-			for i = 1, math.min(#items, TOOLTIP_MAX) do
-				local fact = items[i].fact
-				local when = (not day and F.DayShort(fact.day) .. " " or "") .. fact.timeText
-				GameTooltip:AddLine((when ~= "" and "|cff999999" .. when .. "|r  " or "") .. fact.text, 1, 1, 1, true)
-			end
-			if #items > TOOLTIP_MAX then
-				GameTooltip:AddLine(L["et %d de plus"]:format(#items - TOOLTIP_MAX), 0.7, 0.7, 0.7)
-			end
-			GameTooltip:AddLine(L["Clic : ce jour dans la chronique."], 0.7, 0.7, 0.7)
-			H.ShowTooltip()
-		end)
-		marker:SetScript("OnLeave", GameTooltip_Hide)
-		marker:SetScript("OnClick", function(self)
-			OpenDay(self.cluster.main)
-		end)
+		Interactive(marker)
 		return marker
 	end)
 
 	-- Dessin de la frise. La taille de la zone n'est juste qu'une image après l'affichage de la page
 	-- (elle vaut zéro ou l'ancienne avant) : toujours appelé par page.Render, jamais directement.
+	-- Positions en px depuis le coin haut gauche de la zone, y vers le bas.
+	local function Rect(x, y, w, h, layer, r, g, b, a)
+		local rect = rects.Acquire()
+		rect:SetDrawLayer("BACKGROUND", layer)
+		rect:SetColorTexture(r, g, b, a)
+		rect:ClearAllPoints()
+		rect:SetPoint("TOPLEFT", x, -y)
+		rect:SetSize(math.max(1, w), math.max(1, h))
+	end
+	local function Segment(x1, y1, x2, y2, thickness, color, alpha)
+		local line = segments.Acquire()
+		line:SetThickness(thickness)
+		line:SetColorTexture(color[1], color[2], color[3], alpha or 1)
+		line:SetStartPoint("TOPLEFT", area, x1, -y1)
+		line:SetEndPoint("TOPLEFT", area, x2, -y2)
+	end
+	-- Texte calé à gauche (x : bord gauche) ou centré (x : milieu) ; width nil : largeur naturelle.
+	local function Text(pool, text, x, y, width, justify)
+		local label = pool.Acquire()
+		label:SetWidth(width or 0)
+		label:SetText(text)
+		label:SetJustifyH(justify)
+		label:ClearAllPoints()
+		label:SetPoint(justify == "CENTER" and "TOP" or "TOPLEFT", area, "TOPLEFT", x, -y)
+		return label
+	end
+	local function Hit(cluster, x, y, w, h)
+		local hit = hits.Acquire()
+		hit.cluster = cluster
+		hit:ClearAllPoints()
+		hit:SetPoint("TOPLEFT", area, "TOPLEFT", x, -y)
+		hit:SetSize(math.max(1, w), math.max(1, h))
+	end
+
+	-- Flèches de part et d'autre du milieu, d'autant plus longues qu'il y a de faits ; à côté, le
+	-- nombre et les noms s'il y a la place, sinon le nombre au bout.
+	local function DrawUpDown(lane, items, top, height, lineH, width)
+		local middle, half = top + height / 2, height / 2 - 4
+		local groups, most = {}, 1
+		for _, up in ipairs({ true, false }) do
+			local side = {}
+			for _, item in ipairs(items) do
+				if (item.fact.up and true or false) == up then
+					side[#side + 1] = item
+				end
+			end
+			groups[up] = Clusters(side, up and lane.up or lane.down)
+			for _, cluster in ipairs(groups[up]) do
+				most = math.max(most, #cluster.items)
+			end
+		end
+		for up, clusters in pairs(groups) do
+			local sign, color = up and -1 or 1, up and GREEN or RED
+			for i, cluster in ipairs(clusters) do
+				local column, following = cluster.column, clusters[i + 1]
+				local limit = column and column.x + column.w or following and following.x - 8 or width
+				local x = column and column.w >= NAMES_MIN and column.x + 13 or cluster.x
+				local textW = limit - x - 14
+				local lines = {}
+				if textW >= NAMES_MIN - 27 and half >= lineH then
+					lines = ClusterLines(cluster, math.floor(half / lineH))
+				end
+				local number = #lines == 0 and #cluster.items > 1 and half >= lineH + 8
+				local room = math.max(6, half - 3 - (number and lineH or 0))
+				local tip = middle + sign * (3 + math.max(math.min(room, 12), room * math.sqrt(#cluster.items / most)))
+				Segment(x, middle + sign * 3, x, tip, 3, color)
+				local head = math.min(5, math.abs(tip - middle) / 2)
+				Segment(x - head, tip - sign * head, x, tip, 3, color)
+				Segment(x + head, tip - sign * head, x, tip, 3, color)
+				if number then
+					Text(texts, #cluster.items, x, up and tip - lineH - 1 or tip + 2, nil, "CENTER")
+				end
+				local y = up and middle - 3 - #lines * lineH or middle + 3
+				for n, line in ipairs(lines) do
+					Text(n == 1 and texts or dimTexts, line, x + 12, y + (n - 1) * lineH, textW, "LEFT")
+				end
+				local hitX = column and column.x or x - 9
+				Hit(cluster, hitX, up and middle - half or middle, (column or #lines > 0) and limit - hitX or 18, half)
+			end
+		end
+	end
+
+	-- Une courbe par personnage, à la couleur de sa classe ; nom et niveau au bout s'il y a la place.
+	local function DrawLevels(lane, items, top, height, lineH, left, width, X, merge)
+		local curves = LevelCurves(items, function(fact)
+			return X(F.DayStart(fact.day))
+		end, merge)
+		local low, high = math.huge, -math.huge
+		for _, curve in ipairs(curves) do
+			for _, point in ipairs(curve.points) do
+				low, high = math.min(low, point.level), math.max(high, point.level)
+			end
+		end
+		if high - low < 4 then -- une seule montée ne remplit pas toute la piste
+			low, high = math.max(1, low - 2), high + 2
+		end
+		local margin = math.min(12, height / 5)
+		local function Y(level)
+			return top + height - margin - (level - low) / (high - low) * (height - 2 * margin)
+		end
+		-- Repères de niveau : en haut et en bas de la piste.
+		for _, level in ipairs({ low, high }) do
+			Rect(left, Y(level), width - left, 1, 3, 1, 1, 1, 0.07)
+			if height >= 4 * lineH then
+				Text(dimTexts, level, left + 3, Y(level) - (level == low and lineH or -2), nil, "LEFT")
+			end
+		end
+		local points = {}
+		for _, curve in ipairs(curves) do
+			local previous
+			for _, point in ipairs(curve.points) do
+				local y = Y(point.level)
+				if previous then
+					Segment(previous.x, previous.y, point.x, y, 2, curve.color, 0.9)
+				end
+				previous = { x = point.x, y = y }
+				if point.items then
+					points[#points + 1] = { x = point.x, y = y, items = point.items, color = curve.color }
+				end
+			end
+		end
+		local placed = {}
+		local function Free(x, y, w)
+			if y < top + 1 or y + lineH > top + height - 1 then
+				return false
+			end
+			for _, box in ipairs(placed) do
+				if x < box.x + box.w and x + w > box.x and y < box.y + lineH and y + lineH > box.y then
+					return false
+				end
+			end
+			return true
+		end
+		for _, curve in ipairs(curves) do
+			local last = curve.points[#curve.points]
+			local label = Text(texts, curve.name .. " " .. last.level, 0, 0, nil, "LEFT")
+			local w = math.min(label:GetStringWidth() + 4, 170)
+			local x, offsets = last.x + 9, { 0, -1, 1, -2, 2 }
+			if x + w > width then
+				x, offsets = last.x - 9 - w, { -1, 1, -2, 2 } -- à gauche : pas sur sa propre courbe
+			end
+			local found
+			if x >= left and height >= 5 * lineH then -- piste basse : les noms couvriraient les courbes
+				for _, offset in ipairs(offsets) do
+					local y = Y(last.level) - lineH / 2 + offset * lineH
+					if Free(x, y, w) then
+						found = y
+						break
+					end
+				end
+			end
+			if found then
+				placed[#placed + 1] = { x = x, y = found, w = w }
+				label:SetWidth(w)
+				label:ClearAllPoints()
+				label:SetPoint("TOPLEFT", area, "TOPLEFT", x, -found)
+			else
+				label:Hide() -- pas de place : le nom reste au survol des points
+			end
+		end
+		-- Points ; l'infobulle d'un point donne aussi ceux qui le touchent (équipe qui monte ensemble).
+		for _, point in ipairs(points) do
+			Rect(point.x - 4, point.y - 4, 8, 8, 6, 0, 0, 0, 0.8)
+			Rect(point.x - 3, point.y - 3, 6, 6, 7, point.color[1], point.color[2], point.color[3], 1)
+			local near = {}
+			for _, other in ipairs(points) do
+				if math.abs(other.x - point.x) <= 7 and math.abs(other.y - point.y) <= 7 then
+					for _, item in ipairs(other.items) do
+						near[#near + 1] = item
+					end
+				end
+			end
+			local cluster = { items = near, main = point.items[#point.items].fact, day = near[1].fact.day, count = lane.count }
+			for _, item in ipairs(near) do
+				if item.fact.day ~= cluster.day then
+					cluster.day = nil
+				end
+			end
+			Hit(cluster, point.x - 7, point.y - 7, 14, 14)
+		end
+	end
+
+	-- Une icône par groupe ; dessous, ses lignes de texte, ou le nombre si la colonne est étroite.
+	local function DrawIcons(lane, items, top, height, lineH, left, width)
+		local columnW = items[1].column and items[1].column.w
+		for _, item in ipairs(items) do
+			columnW = columnW and math.min(columnW, item.column.w)
+		end
+		local icon = height >= BIG_ICON + 2 * lineH + 12 and BIG_ICON or ICON
+		icon = math.max(8, math.min(icon, height - 4, columnW and columnW - 2 or icon))
+		local labelW = math.floor(columnW and columnW - 6 or LABEL_PX - 6)
+		local max = math.max(0, math.min(5, math.floor((height - icon - 5) / lineH)))
+		local lastRight = -math.huge
+		for _, cluster in ipairs(Clusters(items, lane.count)) do
+			local x = math.max(left + icon / 2 + 1, math.min(width - icon / 2 - 1, cluster.x))
+			local labelX = math.max(left + labelW / 2 + 2, math.min(width - labelW / 2 - 2, x))
+			local lines, many = {}, #cluster.items > 1
+			if labelW >= LABEL_MIN and max > 0 and labelX - labelW / 2 >= lastRight + 4 then
+				lines = ClusterLines(cluster, max)
+				lastRight = labelX + labelW / 2
+			end
+			local below = #lines == 0 and many and max > 0
+			local y = top + math.max(2, (height - icon - 2 - math.max(#lines, below and 1 or 0) * lineH) / 2)
+			local marker = markers.Acquire()
+			marker.cluster = cluster
+			marker:SetSize(icon, icon)
+			marker:ClearAllPoints()
+			marker:SetPoint("TOP", area, "TOPLEFT", x, -y)
+			H.SetIcon(marker.icon, cluster.main.icon)
+			marker.badge:SetText(#lines == 0 and many and not below and icon >= 14 and #cluster.items or "")
+			if below then
+				Text(texts, #cluster.items, x, y + icon + 2, nil, "CENTER")
+			end
+			for n, line in ipairs(lines) do
+				Text(n == 1 and texts or dimTexts, line, labelX, y + icon + 2 + (n - 1) * lineH, labelW, "CENTER")
+			end
+		end
+	end
+
 	local function Draw()
-		for _, pool in ipairs({ rects, tickTexts, laneIcons, laneNames, zones, markers }) do
+		for _, pool in ipairs({ rects, segments, tickTexts, texts, dimTexts, laneIcons, laneNames, zones, hits, markers }) do
 			pool.Release()
 		end
 		local scale = friseState.scale
 		local width, height = area:GetSize()
-		local all = {}
+		local all, days = {}, {}
 		for _, list in ipairs({ current.facts, current.upcoming }) do
 			for _, fact in ipairs(list) do
-				if fact.weight >= MIN_WEIGHT[scale] then
+				if fact.lane then
 					all[#all + 1] = fact
+					days[#days + 1] = fact.day
 				end
 			end
 		end
+		table.sort(days)
 		local today = ns.DayOf(GetServerTime())
 		friseState.anchor = friseState.anchor or today
-		local days = {}
-		for _, fact in ipairs(all) do
-			days[#days + 1] = fact.day
-		end
-		table.sort(days)
 		local period = F.Period(scale, friseState.anchor, days)
 		periodText:SetText(F.PeriodLabel(scale, period))
 		for _, button in ipairs(scaleButtons) do
@@ -878,7 +1193,7 @@ local function BuildTimeline(page)
 		nextButton:SetEnabled(scale ~= "tous")
 
 		-- Pistes qui ont des faits sur la période.
-		local byLane, lanes = {}, {}
+		local byLane, lanes, shares = {}, {}, 0
 		for _, fact in ipairs(all) do
 			if fact.day >= period.startKey and fact.day < period.endKey then
 				byLane[fact.lane] = byLane[fact.lane] or {}
@@ -888,6 +1203,7 @@ local function BuildTimeline(page)
 		for _, lane in ipairs(LANES) do
 			if byLane[lane.key] then
 				lanes[#lanes + 1] = lane
+				shares = shares + lane.share
 			end
 		end
 		none:SetShown(#lanes == 0)
@@ -904,17 +1220,10 @@ local function BuildTimeline(page)
 		end
 		left = math.min(left, math.floor(width * NAMES_MAX))
 
+		local columns, monthly = Columns(scale, period, width - left)
 		local span = math.max(1, period.stop - period.start)
 		local function X(time)
 			return left + math.max(0, math.min(1, (time - period.start) / span)) * (width - left)
-		end
-		local function Rect(x, y, w, h, layer, r, g, b, a)
-			local rect = rects.Acquire()
-			rect:SetDrawLayer("BACKGROUND", layer)
-			rect:SetColorTexture(r, g, b, a)
-			rect:ClearAllPoints()
-			rect:SetPoint("TOPLEFT", x, -y)
-			rect:SetSize(math.max(1, w), math.max(1, h))
 		end
 		local bottom = height - AXIS_H
 		local lastLabel = -math.huge
@@ -934,9 +1243,7 @@ local function BuildTimeline(page)
 				end
 			end
 		end
-		local byDay = scale == "semaine" or scale == "mois"
-		local dayWidth = (width - left) / (span / 86400)
-		if scale == "jour" then
+		if not columns then
 			for hour = 0, 23 do
 				local x = X(period.start + hour * 3600)
 				Tick(x, x, hour % 3 == 0 and L["%d h"]:format(hour) or nil)
@@ -944,49 +1251,41 @@ local function BuildTimeline(page)
 			if period.startKey == today then
 				Rect(X(GetServerTime()), 0, 1, bottom, 3, GOLD[1], GOLD[2], GOLD[3], 0.6) -- maintenant
 			end
-		else
-			local long = scale == "tous" and span > 62 * 86400
-			local day = period.startKey
-			while day < period.endKey do
-				local nextDay = F.AddDays(day, 1)
-				local x, stop = X(F.DayStart(day)), X(F.DayStart(nextDay))
-				local _, m, d = F.DayParts(day)
-				if scale == "semaine" then
-					Tick(x, (x + stop) / 2, F.DayShort(day))
-				elseif scale == "mois" then
-					Tick(x, (x + stop) / 2, (dayWidth >= 24 or d == 1 or d % 5 == 0) and tostring(d) or nil)
-				elseif long and d == 1 then
-					Tick(x, x, H.MONTHS[m])
-				elseif not long and F.Weekday(day) == 1 then
-					Tick(x, x, F.DayShort(day))
-				end
-				if byDay then
-					local weekday = F.Weekday(day)
-					if day == today then
-						Rect(x, 0, stop - x, bottom, 1, GOLD[1], GOLD[2], GOLD[3], 0.13)
-					elseif weekday == 0 or weekday == 6 then
-						Rect(x, 0, stop - x, bottom, 1, GOLD[1], GOLD[2], GOLD[3], 0.05)
-					end
-					local zone = zones.Acquire()
-					zone.day = day
-					zone:ClearAllPoints()
-					zone:SetPoint("TOPLEFT", x, 0)
-					zone:SetPoint("BOTTOMRIGHT", area, "BOTTOMLEFT", math.max(x + 1, stop), 0)
-				end
-				day = nextDay
+		end
+		for _, column in ipairs(columns or {}) do
+			local day = column.startKey
+			column.x = X(F.DayStart(day))
+			column.w = X(F.DayStart(column.endKey)) - column.x
+			local _, m, d = F.DayParts(day)
+			local label
+			if monthly then
+				label = H.MONTHS[m]
+			elseif scale ~= "mois" then
+				label = F.DayShort(day)
+			elseif column.w >= 24 or d == 1 or d % 5 == 0 then
+				label = tostring(d)
 			end
+			Tick(column.x, column.x + column.w / 2, label)
+			local weekday = F.Weekday(day)
+			if today >= day and today < column.endKey then
+				Rect(column.x, 0, column.w, bottom, 1, GOLD[1], GOLD[2], GOLD[3], 0.13)
+			elseif scale ~= "tous" and (weekday == 0 or weekday == 6) then
+				Rect(column.x, 0, column.w, bottom, 1, GOLD[1], GOLD[2], GOLD[3], 0.05)
+			end
+			local zone = zones.Acquire()
+			zone.day = day
+			zone.scale = monthly and "mois" or scale == "semaine" and "jour" or "semaine"
+			zone:ClearAllPoints()
+			zone:SetPoint("TOPLEFT", column.x, 0)
+			zone:SetPoint("BOTTOMRIGHT", area, "BOTTOMLEFT", column.x + math.max(1, column.w), 0)
 		end
 
-		-- Les pistes se partagent la hauteur ; textes sous l'icône selon la place.
+		-- Les pistes se partagent la hauteur, selon leur part.
 		sample:SetText("Ag")
 		local lineH = math.ceil(sample:GetStringHeight()) + 1
-		local laneH = bottom / math.max(1, #lanes)
-		local icon = laneH >= BIG_ICON + 2 * lineH + 12 and BIG_ICON or ICON
-		icon = math.max(8, math.min(icon, laneH - 4, byDay and dayWidth - 2 or icon))
-		local labelW = math.floor(byDay and dayWidth - 6 or LABEL_PX - 6)
-		local textLines = labelW < LABEL_MIN and 0 or math.max(0, math.min(2, math.floor((laneH - icon - 5) / lineH)))
+		local top = 0
 		for i, lane in ipairs(lanes) do
-			local top = (i - 1) * laneH
+			local laneH = bottom * lane.share / shares
 			if i % 2 == 0 then
 				Rect(0, top, width, laneH, 0, 1, 1, 1, 0.025)
 			end
@@ -1002,49 +1301,31 @@ local function BuildTimeline(page)
 			local items = byLane[lane.key]
 			for _, item in ipairs(items) do
 				local fact = item.fact
-				if byDay then
-					item.x = (X(F.DayStart(fact.day)) + X(F.DayStart(F.AddDays(fact.day, 1)))) / 2
-				else
-					item.x = X(fact.stamp and fact.time or F.DayStart(fact.day) + 43200)
+				item.x = X(fact.stamp and fact.time or F.DayStart(fact.day) + 43200)
+				for _, column in ipairs(columns or {}) do
+					if fact.day >= column.startKey and fact.day < column.endKey then
+						item.column = column
+						break
+					end
 				end
 			end
 			table.sort(items, function(a, b)
-				if a.x ~= b.x then
+				if a.fact.day ~= b.fact.day then
+					return a.fact.day < b.fact.day
+				elseif a.x ~= b.x then
 					return a.x < b.x
-				elseif a.fact.time ~= b.fact.time then
-					return a.fact.time < b.fact.time
 				end
 				return a.fact.text < b.fact.text
 			end)
-			local iconTop = top + math.max(2, (laneH - icon - 2 - textLines * lineH) / 2)
-			local lastRight = -math.huge
-			for _, cluster in ipairs(Clusters(items, byDay)) do
-				local marker = markers.Acquire()
-				marker.cluster, marker.lane = cluster, lane
-				local x = math.max(left + icon / 2 + 1, math.min(width - icon / 2 - 1, cluster.x))
-				marker:SetSize(icon, icon)
-				marker:ClearAllPoints()
-				marker:SetPoint("TOP", area, "TOPLEFT", x, -iconTop)
-				H.SetIcon(marker.icon, cluster.main.icon)
-				-- Nombre sur l'icône quand le texte ne le dit pas.
-				local labelX = math.max(left + labelW / 2 + 2, math.min(width - labelW / 2 - 2, x))
-				local fits = textLines > 0 and labelX - labelW / 2 >= lastRight + 4
-				if fits then
-					lastRight = labelX + labelW / 2
-				end
-				marker.badge:SetText(not fits and #cluster.items > 1 and icon >= 14 and #cluster.items or "")
-				local title, short = ClusterText(lane, cluster)
-				marker.label:SetShown(fits)
-				marker.sub:SetShown(fits and textLines > 1)
-				marker.label:SetWidth(labelW)
-				marker.sub:SetWidth(labelW)
-				marker.label:SetText(title)
-				marker.sub:SetText(short)
-				marker.label:ClearAllPoints()
-				marker.label:SetPoint("TOP", marker, "BOTTOM", labelX - x, -2)
-				marker.sub:ClearAllPoints()
-				marker.sub:SetPoint("TOP", marker, "BOTTOM", labelX - x, -2 - lineH)
+			if lane.draw == "updown" then
+				Rect(left, top + laneH / 2, width - left, 1, 3, 1, 1, 1, 0.1)
+				DrawUpDown(lane, items, top, laneH, lineH, width)
+			elseif lane.draw == "levels" then
+				DrawLevels(lane, items, top, laneH, lineH, left, width, X, scale == "tous")
+			else
+				DrawIcons(lane, items, top, laneH, lineH, left, width)
 			end
+			top = top + laneH
 		end
 	end
 

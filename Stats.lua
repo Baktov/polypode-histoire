@@ -677,6 +677,18 @@ local function BuildTip()
 	})
 	tip:SetBackdropColor(0.04, 0.04, 0.06, 0.95)
 	tip:SetBackdropBorderColor(0.6, 0.5, 0.3, 1)
+	-- Thème Polypode : mêmes fond et bordure que ses fenêtres et ses infobulles.
+	if P.IsPolypodeTheme and P.IsPolypodeTheme() and P.GetThemeColor and P.OnThemeChanged then
+		local white = "Interface\\Buttons\\WHITE8X8"
+		tip:SetBackdrop({ bgFile = white, edgeFile = white, edgeSize = 1 })
+		local function Paint()
+			local r, g, b = P.GetThemeColor("bg")
+			tip:SetBackdropColor(r, g, b, 0.97)
+			tip:SetBackdropBorderColor(P.GetThemeColor("border"))
+		end
+		Paint()
+		P.OnThemeChanged(Paint)
+	end
 	tip:Hide()
 
 	tip.title = tip:CreateFontString(nil, "OVERLAY", Font("GameFontNormal"))
