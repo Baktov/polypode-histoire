@@ -212,8 +212,11 @@ et WoW Forever. Quatre pages :
   précédée de « ~ » : approchée ; sans heure : seul le jour est connu.
 - **Membres** : nom, niveau, race, grade, métiers (WoW Forever : aussi crochetage et Héritage, connus
   seulement pour vos personnages). Clic sur un titre : trier ; survol d'un membre : détail.
-- **Frise** : les mêmes événements sur un axe, par jour, semaine, mois ou en entier ; clic sur une icône :
-  ce jour dans la chronique ; clic sur un jour : l'agrandir.
+- **Frise** : les mêmes événements par jour, semaine, mois ou en entier, **une piste par type** (membres,
+  niveaux, hauts faits, sorties, métiers, objets, calendrier ; seules celles qui ont des événements sont
+  montrées). En Semaine et en Mois, une icône par jour et par piste ; dessous, qui et quoi, ou le nombre
+  d'événements et les noms (détail au survol). Jour actuel et week-ends teintés ; en Jour, un trait doré à
+  l'heure actuelle. Clic sur une icône : ce jour dans la chronique ; clic sur un jour : l'agrandir.
 - **Graphiques** : niveau moyen (doré, échelle à gauche) et nombre de membres (bleu, à droite) au fil des
   jours, répartition des niveaux, des classes et des races ; pastilles de grades, toutes cochées au
   départ, pour choisir qui compte.
@@ -338,6 +341,7 @@ other language).*
 
 ## Version
 
+`1.42.0` : **frise de la guilde** refaite : une piste par type d'événement sur toute la hauteur, un groupe par jour et par piste en Semaine et en Mois, textes sur deux lignes (qui, quoi) gardés dans le cadre, jour actuel et week-ends teintés ; dessin fait une fois la page affichée (frise mal placée en venant d'un autre onglet).
 `1.41.0` : le **temps de jeu** du jeu (`/played`) de chaque personnage, relevé par Polypode Data, est gardé dans le journal (`playtimes`) pour la fiche des personnages du site Histoire.
 `1.40.0` : bouton **Graphiques** : niveau, niveau d'objet et temps joué de vos personnages au fil du temps, répartition par niveau, classe et race, pour tous, une équipe ou un seul personnage (Retail et WoW Forever) ; titre de la fenêtre décalé quand les boutons prennent sa place.
 `1.39.0` : bouton **Guilde** : chronique, membres, frise et graphiques de la guilde dans le jeu (Retail et WoW Forever), choix de la guilde si vos personnages en ont plusieurs ; relevé quotidien des niveaux et du nombre de membres par grade ; partage refusé : relevés gardés sur ce PC au lieu d'être effacés, rien n'est envoyé.

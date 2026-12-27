@@ -200,8 +200,11 @@ Forever. Four pages:
   "~" is approximate; no time: only the day is known.
 - **Members**: name, level, race, rank, professions (WoW Forever: also lockpicking and Legacy, known only
   for your own characters). Click a title to sort; hover a member for details.
-- **Timeline**: the same events on an axis, by day, week, month or all; click an icon: that day in the
-  chronicle; click a day: zoom in on it.
+- **Timeline**: the same events by day, week, month or all, with **one lane per type** (members, levels,
+  achievements, runs, professions, items, calendar; only lanes with events are shown). In Week and Month,
+  one icon per day and lane; below it, who and what, or the number of events and the names (hover for
+  details). Today and weekends are tinted; in Day, a golden line marks the current time. Click an icon:
+  that day in the chronicle; click a day: zoom in on it.
 - **Charts**: average level (gold, left scale) and number of members (blue, right scale) over the days,
   breakdown by level, class and race; rank chips, all checked at first, to choose who counts.
 
