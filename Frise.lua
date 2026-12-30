@@ -567,7 +567,7 @@ local function MarkerTooltip(self)
 		if GameTooltip.AddTexture then
 			GameTooltip:AddTexture("Interface\\Icons\\" .. (ICONS[line.kind] or "INV_Misc_QuestionMark"))
 		end
-		GameTooltip:AddLine(H.EventText(line), 1, 1, 1, true)
+		GameTooltip:AddLine(H.EventText(line), 1, 1, 1)
 	end
 	if n > TOOLTIP_MAX then
 		GameTooltip:AddLine(L["... et %d autre(s)"]:format(n - TOOLTIP_MAX), 0.6, 0.6, 0.6)
@@ -629,7 +629,7 @@ end
 local function PatchTooltip(self)
 	GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
 	GameTooltip:AddLine(DayShort(self.patch.day))
-	GameTooltip:AddLine(self.patch.name, PATCH_RGB[1], PATCH_RGB[2], PATCH_RGB[3], true)
+	GameTooltip:AddLine(self.patch.name, PATCH_RGB[1], PATCH_RGB[2], PATCH_RGB[3])
 	H.ShowTooltip()
 end
 
@@ -1044,7 +1044,7 @@ function ns.BuildFrise(parent)
 	help:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
 		GameTooltip:AddLine(L["Importance des événements"])
-		GameTooltip:AddLine(ImportanceText(), 1, 1, 1, true)
+		GameTooltip:AddLine(ImportanceText(), 1, 1, 1)
 		H.ShowTooltip()
 	end)
 	local previous = help

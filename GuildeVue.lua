@@ -453,7 +453,7 @@ local function BuildChronicle(page)
 		if entry and (entry.motd or "") ~= "" then
 			GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
 			GameTooltip:AddLine(L["Message du jour"])
-			GameTooltip:AddLine(entry.motd, 1, 1, 1, true)
+			GameTooltip:AddLine(entry.motd, 1, 1, 1)
 			if entry.motdAt then
 				GameTooltip:AddLine(L["Vu la première fois le %s."]:format(DateText(ns.DayOf(entry.motdAt))), 0.7, 0.7, 0.7)
 			end
@@ -618,7 +618,7 @@ local function BuildMembers(page)
 			GameTooltip:AddLine(column.label)
 			if column.key == "lockpicking" or column.key == "legacy" then
 				GameTooltip:AddLine(L["Connu seulement pour vos personnages : le jeu ne le montre pas pour les autres membres."],
-					1, 1, 1, true)
+					1, 1, 1)
 			end
 			GameTooltip:AddLine(L["Clic : trier par cette colonne."], 1, 1, 1)
 			H.ShowTooltip()
@@ -941,7 +941,7 @@ local function BuildTimeline(page)
 			for i = 1, math.min(#items, TOOLTIP_MAX) do
 				local fact = items[i].fact
 				local when = (not day and F.DayShort(fact.day) .. " " or "") .. fact.timeText
-				GameTooltip:AddLine((when ~= "" and "|cff999999" .. when .. "|r  " or "") .. fact.text, 1, 1, 1, true)
+				GameTooltip:AddLine((when ~= "" and "|cff999999" .. when .. "|r  " or "") .. fact.text, 1, 1, 1)
 			end
 			if #items > TOOLTIP_MAX then
 				GameTooltip:AddLine(L["et %d de plus"]:format(#items - TOOLTIP_MAX), 0.7, 0.7, 0.7)
@@ -1622,7 +1622,7 @@ local function BarPool(canvas)
 				names[i] = self.group.names[i]
 			end
 			if #names > 0 then
-				GameTooltip:AddLine(table.concat(names, ", "), 1, 1, 1, true)
+				GameTooltip:AddLine(table.concat(names, ", "), 1, 1, 1)
 			end
 			if #self.group.names > 40 then
 				GameTooltip:AddLine(L["et %d de plus"]:format(#self.group.names - 40), 0.7, 0.7, 0.7)
@@ -1686,9 +1686,9 @@ local function BuildCharts(page)
 		end, function(self)
 			GameTooltip:SetOwner(self, "ANCHOR_TOP")
 			GameTooltip:AddLine(self.label:GetText())
-			GameTooltip:AddLine(L["Coché : les membres de ce grade comptent dans les graphiques."], 1, 1, 1, true)
+			GameTooltip:AddLine(L["Coché : les membres de ce grade comptent dans les graphiques."], 1, 1, 1)
 			if self.rank.old then
-				GameTooltip:AddLine(L["Grade d'autrefois : plus aucun membre aujourd'hui."], 0.7, 0.7, 0.7, true)
+				GameTooltip:AddLine(L["Grade d'autrefois : plus aucun membre aujourd'hui."], 0.7, 0.7, 0.7)
 			end
 			H.ShowTooltip()
 		end)
