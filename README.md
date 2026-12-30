@@ -347,7 +347,7 @@ other language).*
 
 ## Version
 
-`1.44.2` : infobulles : plus de mots seuls sur leur ligne, les textes longs étaient coupés deux fois.
+`1.44.2` : infobulles : plus de mots seuls sur leur ligne, les textes longs étaient coupés deux fois. Déclaré pour Retail 12.1.7.
 `1.44.1` : courbes aux traits et points **lissés** (frise de la guilde, Graphiques, infobulle des statistiques) ; relancer le jeu après la mise à jour (nouveaux fichiers).
 `1.44.0` : frise de la guilde : icônes à **liseré vert** (arrivées, promotions, en haut) ou **rouge** (départs, rétrogradations, en bas) à la place des flèches ; **clic sur une ligne pour l'agrandir** (niveaux : tous les noms et niveaux) ; les noms ne couvrent plus les courbes ; les dates s'ouvrent par un clic sous les lignes.
 `1.43.0` : frise de la guilde : **arrivées et départs en flèches** au-dessus et au-dessous de la ligne (promotions et rétrogradations dans une piste **Grades**), **courbe de niveau de chaque personnage** ; **Tous** montre les mêmes événements que les autres échelles, par semaine (par mois si l'historique est long), sans icônes qui se chevauchent ; invitations seulement dans la chronique ; infobulle des statistiques au thème Polypode (autres infobulles : Polypode 2.40.0).

@@ -1,4 +1,4 @@
-## Interface: 120000, 16001
+## Interface: 120107, 16001
 ## Title: Polypode Histoire Archive
 ## Notes: Archive of the Polypode Histoire journal (exported months). Loaded only when exporting: keep it enabled.
 ## Notes-frFR: Archive du journal de Polypode Histoire (mois exportés). Chargée seulement au moment d'un export : laisser activée.
