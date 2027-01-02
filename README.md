@@ -222,10 +222,14 @@ et WoW Forever. Quatre pages :
   dessous, qui et quoi, ou le nombre et les noms (détail au survol). Les invitations ne sont que dans la
   chronique. Jour actuel et week-ends teintés ; en Jour, un trait doré à
   l'heure actuelle. Clic sur une icône : ce jour dans la chronique ; clic sur une date, sous les lignes :
-  agrandir ce jour, cette semaine ou ce mois.
+  agrandir ce jour, cette semaine ou ce mois. **Pastilles de grades** au-dessus des lignes, toutes cochées
+  au départ : seuls les événements des membres des grades cochés sont montrés (grade d'aujourd'hui ;
+  « Anciens membres » : ceux qui ont quitté la guilde), aussi sur une ligne agrandie ; les événements de
+  la guilde entière et le calendrier restent toujours.
 - **Graphiques** : niveau moyen (doré, échelle à gauche) et nombre de membres (bleu, à droite) au fil des
-  jours, répartition des niveaux, des classes et des races ; pastilles de grades, toutes cochées au
-  départ, pour choisir qui compte.
+  jours, **niveau moyen par grade** (une courbe par grade ; au survol, niveau et nombre de membres de
+  chacun ce jour-là), répartition des niveaux, des classes et des races ; mêmes pastilles de grades que
+  la frise, pour choisir qui compte.
 
 La guilde montrée est celle du personnage connecté. Si vos personnages en ont plusieurs, un clic sur son
 nom, en haut à droite, permet d'en choisir une autre.
@@ -347,6 +351,7 @@ other language).*
 
 ## Version
 
+`1.45.0` : guilde : **grades à cocher au-dessus de la frise** aussi (toutes les lignes ou une ligne agrandie), communs avec les Graphiques, avec une pastille « Anciens membres » pour ceux qui ont quitté la guilde ; nouveau graphique **Niveau moyen par grade**, une courbe par grade au fil des jours.
 `1.44.2` : infobulles : plus de mots seuls sur leur ligne, les textes longs étaient coupés deux fois. Déclaré pour Retail 12.1.7.
 `1.44.1` : courbes aux traits et points **lissés** (frise de la guilde, Graphiques, infobulle des statistiques) ; relancer le jeu après la mise à jour (nouveaux fichiers).
 `1.44.0` : frise de la guilde : icônes à **liseré vert** (arrivées, promotions, en haut) ou **rouge** (départs, rétrogradations, en bas) à la place des flèches ; **clic sur une ligne pour l'agrandir** (niveaux : tous les noms et niveaux) ; les noms ne couvrent plus les courbes ; les dates s'ouvrent par un clic sous les lignes.

@@ -206,67 +206,12 @@ end
 
 -- GRAPHIQUES --------------------------------------------------------------------------------------
 
--- Cadre d'un graphique : fond, repère vertical et infobulle suivant la souris (plot.Hover(x) remplit
--- l'infobulle et renvoie la position du repère).
-local function CreatePlot(canvas)
-	local plot = CreateFrame("Frame", nil, canvas)
-	plot:SetHeight(PLOT_H)
-	plot:EnableMouse(true)
-	local back = plot:CreateTexture(nil, "BACKGROUND")
-	back:SetAllPoints()
-	back:SetColorTexture(1, 1, 1, 0.04)
-	plot.grid = G.Pool(function()
-		local line = plot:CreateTexture(nil, "BORDER")
-		line:SetColorTexture(1, 1, 1, 0.1)
-		line:SetHeight(1)
-		return line
-	end)
-	plot.lines = G.Pool(function()
-		return H.CreateSmoothLine(plot)
-	end)
-	plot.columns = G.Pool(function()
-		return plot:CreateTexture(nil, "ARTWORK")
-	end)
-	local cursor = plot:CreateTexture(nil, "OVERLAY")
-	cursor:SetColorTexture(1, 1, 1, 0.4)
-	cursor:SetWidth(1)
-	cursor:Hide()
-	local lastX
-	local function Track(self)
-		local x = math.floor(GetCursorPosition() / self:GetEffectiveScale() - (self:GetLeft() or 0))
-		if x == lastX then
-			return
-		end
-		lastX = x
-		GameTooltip:SetOwner(self, "ANCHOR_NONE")
-		local at = self.Hover(math.max(0, math.min(self:GetWidth(), x)))
-		GameTooltip:SetPoint("BOTTOM", self, "TOPLEFT", at, 4)
-		cursor:ClearAllPoints()
-		cursor:SetPoint("TOPLEFT", at, 0)
-		cursor:SetPoint("BOTTOMLEFT", at, 0)
-		cursor:Show()
-		H.ShowTooltip()
-	end
-	local function Leave(self)
-		self:SetScript("OnUpdate", nil)
-		lastX = nil
-		cursor:Hide()
-		GameTooltip:Hide()
-	end
-	plot:SetScript("OnEnter", function(self)
-		self:SetScript("OnUpdate", Track)
-	end)
-	plot:SetScript("OnLeave", Leave)
-	plot:SetScript("OnHide", Leave)
-	return plot
-end
-
 local function BuildPage()
 	local scroll, canvas = G.ScrollCanvas(page)
 	local headings = G.TextPool(canvas, "GameFontNormal")
 	local labels = G.TextPool(canvas, "GameFontHighlightSmall")
 	local bars = G.BarPool(canvas)
-	local plots = { levels = CreatePlot(canvas), ilvls = CreatePlot(canvas), weeks = CreatePlot(canvas) }
+	local plots = { levels = G.CreatePlot(canvas), ilvls = G.CreatePlot(canvas), weeks = G.CreatePlot(canvas) }
 
 	local function Heading(text, x, y)
 		local heading = headings.Acquire()

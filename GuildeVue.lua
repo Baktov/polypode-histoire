@@ -12,11 +12,12 @@ local H, F = ns.H, ns.F -- outils de Histoire.lua et de Frise.lua (chargés avan
 -- autre s'il y en a plusieurs (choix de la session). Quatre pages :
 --   Chronique : message du jour, à venir (calendrier), puis les faits jour par jour (Liste.lua) ;
 --   Membres : liste triable (clic sur un titre de colonne) ;
---   Frise : une piste par type de fait (LANES), à toutes les échelles ;
---   Graphiques : grades à cocher, niveau moyen et nombre de membres au fil des jours, répartitions.
+--   Frise : grades à cocher, une piste par type de fait (LANES), à toutes les échelles ;
+--   Graphiques : grades à cocher, niveau moyen et nombre de membres au fil des jours, niveau moyen de
+--     chaque grade, répartitions. Les grades décochés (offRanks) valent pour les deux pages.
 -- Fait = { kind, day, time, stamp, timeText, note, text, icon, weight, lane, title, short } ; stamp faux :
 -- seul le jour est connu ; lane, title, short : piste et textes courts de la frise (qui, quoi) ; lane nil :
--- pas dans la frise (invitations) ; up : moitié haute de sa piste ; from, level, class : courbes de niveau. Au contraire du site, la courbe compte les membres et les grades réels de chaque jour.
+-- pas dans la frise (invitations) ; members : noms des membres concernés (filtre des grades ; nil : la guilde) ; up : moitié haute de sa piste ; from, level, class : courbes de niveau. Au contraire du site, la courbe compte les membres et les grades réels de chaque jour.
 
 local CLUSTER_PX, LABEL_PX, LABEL_MIN = 30, 110, 44 -- LABEL_MIN : colonne plus étroite, pas de texte
 local ICON, BIG_ICON, LANE_ICON = 22, 30, 16
@@ -40,7 +41,11 @@ local chosen -- clé de la guilde choisie au menu (nil : celle du personnage jou
 local current -- modèle affiché (BuildModel)
 local currentTab = "chronique"
 local closed = {} -- [clé] = true / false : replis de la chronique (session)
-local offRanks = {} -- [grade] = true : grades décochés des graphiques (session)
+local offRanks = {} -- [grade] = true : grades décochés de la frise et des graphiques (session)
+local FORMER = "\1anciens" -- grade des personnes qui ne sont plus dans la guilde (frise)
+-- Courbes par grade : couleur selon la place du grade, gardée quand d'autres sont décochés.
+local RANK_COLORS = { { 1, 0.82, 0.2 }, { 0.4, 0.7, 1 }, { 0.45, 0.85, 0.4 }, { 0.95, 0.45, 0.4 }, { 0.75, 0.55, 1 },
+	{ 1, 0.6, 0.2 }, { 0.35, 0.85, 0.85 }, { 1, 0.55, 0.8 }, { 0.75, 0.75, 0.75 }, { 0.7, 0.85, 0.25 } }
 local sortKey, sortDown = "level", true
 local friseState = { scale = "semaine" }
 local Render -- redessine la page affichée
@@ -145,6 +150,7 @@ local function ReadFacts(entry, history, classes)
 				kind == "invite" and 3 or 6,
 				rankChange and "grade" or kind ~= "invite" and "membre" or nil, title, short)
 			fact.up = kind == "join" or kind == "promote"
+			fact.members = { (kind == "join" or kind == "quit" or kind == "invite") and p1 or p2 }
 		end
 	end
 	for _, line in pairs(entry.news or {}) do
@@ -173,19 +179,23 @@ local function ReadFacts(entry, history, classes)
 			text = L["Événement de guilde : %s"]:format(what)
 		end
 		if text and day:match("^%d%d%d%d%-%d%d%-%d%d$") then
-			Add("nouvelle", day, F.DayStart(day) + 43200, nil, text, kind == 2 and ICONS.raid
+			local fact = Add("nouvelle", day, F.DayStart(day) + 43200, nil, text, kind == 2 and ICONS.raid
 				or kind <= 1 and ICONS.hautfait or ICONS.objet, (kind == 0 or kind == 2) and 6 or 3,
 				kind == 2 and "sortie" or (kind <= 1 or kind == 6 or kind == 7 or kind == 9) and "hautfait" or "objet",
 				(kind == 7 or kind == 6 or kind == 9) and L["La guilde"] or member, kind >= 6 and kind ~= 8 and text or what)
+			if who and who ~= "" and kind ~= 0 and kind ~= 6 and kind ~= 7 and kind ~= 9 then
+				fact.members = { who }
+			end
 		end
 	end
 	for _, line in pairs(entry.runs or {}) do
 		local start, last, name, difficulty, kind, state, killed, total, size, list = strsplit("~", line)
 		start, last = tonumber(start), tonumber(last)
 		if start then
-			local names = {}
+			local names, members = {}, {}
 			for member in (list or ""):gmatch("[^,]+") do
 				names[#names + 1] = Who(member)
+				members[#members + 1] = member
 			end
 			local done, raid = state == "fin", kind == "raid"
 			local place = name .. ((difficulty or "") ~= "" and " (" .. difficulty .. ")" or "")
@@ -207,7 +217,7 @@ local function ReadFacts(entry, history, classes)
 				text = text .. " (" .. table.concat(details, ", ") .. ")"
 			end
 			Add("sortie", ns.DayOf(start), start, 0, text, raid and ICONS.raid or ICONS.party, done and 9 or 6,
-				"sortie", name, done and L["terminé"] or L["en partie"])
+				"sortie", name, done and L["terminé"] or L["en partie"]).members = members
 		end
 	end
 	-- Changements relevés par l'addon ; plusieurs niveaux d'un membre le même jour : une seule ligne.
@@ -218,7 +228,7 @@ local function ReadFacts(entry, history, classes)
 		time, gap = tonumber(time), math.max(60, tonumber(gap) or 0)
 		if time and kind == "metier" then
 			Add("metier", ns.DayOf(time), time, gap, L["%s apprend %s"]:format(Who(name), what), ICONS.metier, 3,
-				"metier", Who(name), what)
+				"metier", Who(name), what).members = { name }
 		elseif time and kind == "niveau" then
 			local day, level = ns.DayOf(time), tonumber(what) or 0
 			from = tonumber(from) or level - 1
@@ -237,6 +247,7 @@ local function ReadFacts(entry, history, classes)
 		local fact = Add("niveau", up.day, up.time, up.gap, L["%s passe au niveau %d (depuis %d)"]:format(Who(up.name), up.level,
 			up.from), ICONS.niveau, 3, "niveau", Who(up.name), L["Niv. %s"]:format(up.level))
 		fact.from, fact.level = up.from, up.level
+		fact.members = { up.name }
 		fact.class = classes[up.name] or classes[Strip(up.name)]
 	end
 	for _, line in ipairs(entry.calendar or {}) do
@@ -303,6 +314,43 @@ local function RankList(members, days)
 	return ranks
 end
 
+-- Grade d'aujourd'hui d'une personne ; FORMER si elle n'est plus dans la guilde.
+local function RankOf(model, name)
+	return model.rankOf[name] or model.rankOf[Strip(name)] or FORMER
+end
+
+-- Un fait est montré si l'un de ses membres a un grade coché ; ceux de la guilde entière, toujours.
+local function FactShown(fact)
+	if not fact.members or #fact.members == 0 or not next(offRanks) then
+		return true
+	end
+	for _, name in ipairs(fact.members) do
+		if not offRanks[RankOf(current, name)] then
+			return true
+		end
+	end
+	return false
+end
+
+-- Grades à cocher au-dessus de la frise : ceux d'aujourd'hui, puis les anciens membres s'il y en a.
+local function TimelineRanks(model)
+	local ranks, former = {}, false
+	for _, rank in ipairs(model.ranks) do
+		if not rank.old then
+			ranks[#ranks + 1] = rank
+		end
+	end
+	for _, fact in ipairs(model.facts) do
+		for _, name in ipairs(fact.lane and fact.members or {}) do
+			former = former or RankOf(model, name) == FORMER
+		end
+	end
+	if former then
+		ranks[#ranks + 1] = { name = FORMER, label = L["Anciens membres"], former = true }
+	end
+	return ranks
+end
+
 -- Guilde affichée : la choisie, sinon celle du personnage joué (même pas encore relevée), sinon le
 -- relevé le plus récent.
 local function BuildModel()
@@ -329,6 +377,11 @@ local function BuildModel()
 		model.facts, model.upcoming = ReadFacts(entry, record.history, model.classes)
 		model.days = ReadDays(record.history)
 		model.ranks = RankList(model.members, model.days)
+		model.rankOf = {}
+		for _, member in ipairs(model.members) do
+			model.rankOf[member.full], model.rankOf[member.name] = member.rank, member.rank
+		end
+		model.timelineRanks = TimelineRanks(model)
 	end
 	return model
 end
@@ -807,6 +860,48 @@ local function LevelCurves(items, startX, merge)
 	return curves
 end
 
+-- Pastilles des grades à cocher (frise, graphiques) : fonction(grades, gauche, haut, largeur) qui les pose
+-- à la suite, sur autant de rangs qu'il faut, et renvoie le bas.
+local function RankChips(parent)
+	local chips = Pool(function()
+		return H.CreateChip(parent, ICONS.membre, function(self)
+			offRanks[self.rank.name] = not offRanks[self.rank.name] or nil
+			Render()
+		end, function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_TOP")
+			GameTooltip:AddLine(self.label:GetText())
+			if self.rank.former then
+				GameTooltip:AddLine(L["Coché : la frise montre aussi les personnes qui ne sont plus dans la guilde."], 1, 1, 1)
+			else
+				GameTooltip:AddLine(L["Coché : les membres de ce grade comptent dans la frise et les graphiques."], 1, 1, 1)
+			end
+			if self.rank.old then
+				GameTooltip:AddLine(L["Grade d'autrefois : plus aucun membre aujourd'hui."], 0.7, 0.7, 0.7)
+			end
+			H.ShowTooltip()
+		end)
+	end)
+	return function(ranks, left, top, width)
+		chips.Release()
+		local x, y = 0, 0
+		for _, rank in ipairs(ranks) do
+			local chip = chips.Acquire()
+			chip.rank = rank
+			chip.label:SetText(rank.label or rank.name ~= "" and rank.name or "?")
+			local w = math.min(width, math.ceil(chip.label:GetStringWidth()) + 28)
+			if x > 0 and x + w > width then
+				x, y = 0, y + 24
+			end
+			chip:SetWidth(w)
+			chip:ClearAllPoints()
+			chip:SetPoint("TOPLEFT", left + x, -(top + y))
+			H.PaintChip(chip, not offRanks[rank.name], offRanks[rank.name])
+			x = x + w + 4
+		end
+		return top + y + (#ranks > 0 and 20 or 0)
+	end
+end
+
 local function BuildTimeline(page)
 	local periodText
 	local scaleButtons = {}
@@ -847,6 +942,7 @@ local function BuildTimeline(page)
 	area:SetPoint("TOPLEFT", 10, -26)
 	area:SetPoint("BOTTOMRIGHT", -10, 6)
 	area:SetClipsChildren(true)
+	local PlaceRanks = RankChips(page)
 	local none = area:CreateFontString(nil, "OVERLAY", Font("GameFontDisable"))
 	none:SetPoint("CENTER")
 	none:SetText(L["Rien de noté pour la guilde sur cette période."])
@@ -1273,8 +1369,10 @@ local function BuildTimeline(page)
 		for _, list in ipairs({ current.facts, current.upcoming }) do
 			for _, fact in ipairs(list) do
 				if fact.lane then
-					all[#all + 1] = fact
-					days[#days + 1] = fact.day
+					days[#days + 1] = fact.day -- période « Tous » : la même quels que soient les grades cochés
+					if FactShown(fact) then
+						all[#all + 1] = fact
+					end
 				end
 			end
 		end
@@ -1467,6 +1565,9 @@ local function BuildTimeline(page)
 		C_Timer.After(0, function()
 			pending = nil
 			if page:IsVisible() and current and current.entry and area:GetWidth() > 1 then
+				-- Grades sous la barre des échelles (un seul : rien à filtrer) ; la frise prend la suite.
+				local ranks = #current.timelineRanks > 1 and current.timelineRanks or {}
+				area:SetPoint("TOPLEFT", 10, -(PlaceRanks(ranks, 10, 26, page:GetWidth() - 20) + (#ranks > 0 and 4 or 0)))
 				Draw()
 			end
 		end)
@@ -1503,6 +1604,42 @@ local function CurvePoints(width)
 		points = kept
 	end
 	return points
+end
+
+-- Niveau moyen de chaque grade coché, jour par jour : { { rank, color, points = { { day, time, v, count } } } },
+-- et les jours gardés (au plus un pour 4 px de large).
+local function RankCurves(width)
+	local days = {}
+	local step = math.max(1, math.ceil(#current.days / math.max(2, width / 4)))
+	for i, day in ipairs(current.days) do
+		if (#current.days - i) % step == 0 or i == 1 then
+			days[#days + 1] = day
+		end
+	end
+	local curves, used = {}, {}
+	for index, rank in ipairs(current.ranks) do
+		if not offRanks[rank.name] then
+			local curve = { rank = rank, color = RANK_COLORS[(index - 1) % #RANK_COLORS + 1], points = {} }
+			for _, day in ipairs(days) do
+				local totals = day.ranks[rank.name]
+				if totals and totals[2] > 0 then
+					used[day] = true
+					curve.points[#curve.points + 1] = { day = day.day, time = F.DayStart(day.day), v = totals[1] / totals[2],
+						count = totals[2] }
+				end
+			end
+			if #curve.points > 0 then
+				curves[#curves + 1] = curve
+			end
+		end
+	end
+	local kept = {}
+	for _, day in ipairs(days) do
+		if used[day] then
+			kept[#kept + 1] = { day = day.day, time = F.DayStart(day.day) }
+		end
+	end
+	return curves, kept
 end
 
 -- Bornes d'une échelle, avec une marge ; valeurs égales : la courbe au milieu.
@@ -1676,23 +1813,68 @@ local function DrawBlocks(blocks, total, width, y, Heading, bars)
 	return math.max(unpack(bottoms))
 end
 
+-- Cadre d'un graphique : fond, repère vertical et infobulle suivant la souris (plot.Hover(x) remplit
+-- l'infobulle et renvoie la position du repère).
+local function CreatePlot(canvas)
+	local plot = CreateFrame("Frame", nil, canvas)
+	plot:SetHeight(CHART_H)
+	plot:EnableMouse(true)
+	local back = plot:CreateTexture(nil, "BACKGROUND")
+	back:SetAllPoints()
+	back:SetColorTexture(1, 1, 1, 0.04)
+	plot.grid = Pool(function()
+		local line = plot:CreateTexture(nil, "BORDER")
+		line:SetColorTexture(1, 1, 1, 0.1)
+		line:SetHeight(1)
+		return line
+	end)
+	plot.lines = Pool(function()
+		return H.CreateSmoothLine(plot)
+	end)
+	plot.columns = Pool(function()
+		return plot:CreateTexture(nil, "ARTWORK")
+	end)
+	plot.dots = Pool(function()
+		return H.CreateDot(plot, 6)
+	end)
+	local cursor = plot:CreateTexture(nil, "OVERLAY")
+	cursor:SetColorTexture(1, 1, 1, 0.4)
+	cursor:SetWidth(1)
+	cursor:Hide()
+	local lastX
+	local function Track(self)
+		local x = math.floor(GetCursorPosition() / self:GetEffectiveScale() - (self:GetLeft() or 0))
+		if x == lastX then
+			return
+		end
+		lastX = x
+		GameTooltip:SetOwner(self, "ANCHOR_NONE")
+		local at = self.Hover(math.max(0, math.min(self:GetWidth(), x)))
+		GameTooltip:SetPoint("BOTTOM", self, "TOPLEFT", at, 4)
+		cursor:ClearAllPoints()
+		cursor:SetPoint("TOPLEFT", at, 0)
+		cursor:SetPoint("BOTTOMLEFT", at, 0)
+		cursor:Show()
+		H.ShowTooltip()
+	end
+	local function Leave(self)
+		self:SetScript("OnUpdate", nil)
+		lastX = nil
+		cursor:Hide()
+		GameTooltip:Hide()
+	end
+	plot:SetScript("OnEnter", function(self)
+		self:SetScript("OnUpdate", Track)
+	end)
+	plot:SetScript("OnLeave", Leave)
+	plot:SetScript("OnHide", Leave)
+	return plot
+end
+
 local function BuildCharts(page)
 	local scroll, canvas = ScrollCanvas(page)
 
-	local chips = Pool(function()
-		return H.CreateChip(canvas, ICONS.membre, function(self)
-			offRanks[self.rank.name] = not offRanks[self.rank.name] or nil
-			Render()
-		end, function(self)
-			GameTooltip:SetOwner(self, "ANCHOR_TOP")
-			GameTooltip:AddLine(self.label:GetText())
-			GameTooltip:AddLine(L["Coché : les membres de ce grade comptent dans les graphiques."], 1, 1, 1)
-			if self.rank.old then
-				GameTooltip:AddLine(L["Grade d'autrefois : plus aucun membre aujourd'hui."], 0.7, 0.7, 0.7)
-			end
-			H.ShowTooltip()
-		end)
-	end)
+	local PlaceRanks = RankChips(canvas)
 	local headings = TextPool(canvas, "GameFontNormal")
 	local labels = TextPool(canvas, "GameFontHighlightSmall")
 
@@ -1761,6 +1943,7 @@ local function BuildCharts(page)
 	plot:SetScript("OnHide", Leave)
 
 	local bars = BarPool(canvas)
+	local rankPlot = CreatePlot(canvas)
 
 	local function Label(text, color, point, x, y)
 		local label = labels.Acquire()
@@ -1823,28 +2006,106 @@ local function BuildCharts(page)
 		Series("average", lowLevel, highLevel, GOLD)
 	end
 
+	-- Niveau moyen de chaque grade au fil des jours : légende, puis une courbe par grade coché. Renvoie le bas.
+	local function DrawRanks(width, top, Heading)
+		local plotWidth = width - AXIS_W - 6
+		local curves, days = RankCurves(plotWidth)
+		rankPlot:SetShown(#curves > 0)
+		if #curves == 0 then
+			return top
+		end
+		Heading(L["Niveau moyen par grade"], 0, top)
+		top = top + 20
+		local x = 0
+		for _, curve in ipairs(curves) do
+			local last = curve.points[#curve.points]
+			local name = curve.rank.name ~= "" and curve.rank.name or "?"
+			local label = Label(name .. (" |cffffffff%.1f|r"):format(last.v), curve.color, "TOPLEFT", x, -top)
+			local labelWidth = math.ceil(label:GetStringWidth()) + 14
+			if x > 0 and x + labelWidth > width then
+				x, top = 0, top + 14
+				label:ClearAllPoints()
+				label:SetPoint("TOPLEFT", canvas, "TOPLEFT", 0, -top)
+			end
+			x = x + labelWidth
+		end
+		top = top + 20
+		rankPlot:ClearAllPoints()
+		rankPlot:SetPoint("TOPLEFT", AXIS_W, -top)
+		rankPlot:SetWidth(plotWidth)
+		local all = {}
+		for _, curve in ipairs(curves) do
+			for _, point in ipairs(curve.points) do
+				all[#all + 1] = point
+			end
+		end
+		local low, high = Bounds(all, "v", 4)
+		local grey = { 0.6, 0.6, 0.6 }
+		for i = 0, 2 do
+			local y = CHART_H * i / 2
+			local line = rankPlot.grid.Acquire()
+			line:ClearAllPoints()
+			line:SetPoint("BOTTOMLEFT", 0, y)
+			line:SetPoint("BOTTOMRIGHT", 0, y)
+			Label(("%.0f"):format(low + (high - low) * i / 2), grey, "RIGHT", AXIS_W - 4, y - top - CHART_H)
+		end
+		local first, last = days[1].time, days[#days].time
+		Label(DateText(days[1].day), grey, "TOPLEFT", AXIS_W, -top - CHART_H - 3)
+		if last > first then
+			Label(DateText(days[#days].day), grey, "TOPRIGHT", AXIS_W + plotWidth, -top - CHART_H - 3)
+		end
+		local function X(time)
+			return last > first and (time - first) / (last - first) * plotWidth or plotWidth / 2
+		end
+		for _, curve in ipairs(curves) do
+			local color, px, py = curve.color, nil, nil
+			for _, point in ipairs(curve.points) do
+				local cx, cy = X(point.time), (point.v - low) / (high - low) * CHART_H
+				if px then
+					local line = rankPlot.lines.Acquire()
+					line:SetVertexColor(color[1], color[2], color[3], 0.95)
+					line:SetStartPoint("BOTTOMLEFT", rankPlot, px, py)
+					line:SetEndPoint("BOTTOMLEFT", rankPlot, cx, cy)
+				end
+				-- Points marqués si les jours sont peu nombreux ; toujours pour un grade vu un seul jour.
+				if #days <= 31 or #curve.points == 1 then
+					local dot = rankPlot.dots.Acquire()
+					dot:SetVertexColor(color[1], color[2], color[3], 1)
+					dot:ClearAllPoints()
+					dot:SetPoint("CENTER", rankPlot, "BOTTOMLEFT", cx, cy)
+				end
+				px, py = cx, cy
+			end
+		end
+		-- Jour relevé le plus proche de la souris : niveau moyen et nombre de membres de chaque grade.
+		rankPlot.Hover = function(cx)
+			local best = days[1]
+			for _, day in ipairs(days) do
+				if math.abs(X(day.time) - cx) < math.abs(X(best.time) - cx) then
+					best = day
+				end
+			end
+			GameTooltip:AddLine(DateText(best.day))
+			for _, curve in ipairs(curves) do
+				for _, point in ipairs(curve.points) do
+					if point.day == best.day then
+						local color = curve.color
+						GameTooltip:AddDoubleLine((curve.rank.name ~= "" and curve.rank.name or "?")
+							.. " |cff999999(" .. point.count .. ")|r", ("%.1f"):format(point.v), color[1], color[2], color[3], 1, 1, 1)
+					end
+				end
+			end
+			return X(best.time)
+		end
+		return top + CHART_H + 26
+	end
+
 	function page.Render()
-		for _, pool in ipairs({ chips, headings, labels, grid, lines, dots, bars }) do
+		for _, pool in ipairs({ headings, labels, grid, lines, dots, bars, rankPlot.grid, rankPlot.lines, rankPlot.dots }) do
 			pool.Release()
 		end
 		local width = math.max(300, scroll:GetWidth())
-		-- Grades : pastilles à la suite, sur autant de rangs qu'il faut.
-		local x, y = 0, 0
-		for _, rank in ipairs(current.ranks) do
-			local chip = chips.Acquire()
-			chip.rank = rank
-			chip.label:SetText(rank.name ~= "" and rank.name or "?")
-			local w = math.min(width, math.ceil(chip.label:GetStringWidth()) + 28)
-			if x > 0 and x + w > width then
-				x, y = 0, y + 24
-			end
-			chip:SetWidth(w)
-			chip:ClearAllPoints()
-			chip:SetPoint("TOPLEFT", x, -y)
-			H.PaintChip(chip, not offRanks[rank.name], offRanks[rank.name])
-			x = x + w + 4
-		end
-		y = y + 32
+		local y = PlaceRanks(current.ranks, 0, 0, width) + 12
 
 		local members = {}
 		for _, member in ipairs(current.members) do
@@ -1867,14 +2128,14 @@ local function BuildCharts(page)
 		right:SetPoint("TOPRIGHT", canvas, "TOPLEFT", width, -y)
 		y = y + 24
 		DrawCurve(width, y)
-		y = y + CHART_H + 26
+		y = DrawRanks(width, y + CHART_H + 26, Heading)
 
 		canvas:SetSize(width, DrawBlocks(Distributions(members), total, width, y, Heading, bars))
 	end
 end
 
 -- Outils partagés avec Graphiques.lua (chargé après ce fichier).
-ns.G = { Pool = Pool, TextPool = TextPool, DateText = DateText, Bounds = Bounds, Distributions = Distributions,
+ns.G = { CreatePlot = CreatePlot, Pool = Pool, TextPool = TextPool, DateText = DateText, Bounds = Bounds, Distributions = Distributions,
 	ScrollCanvas = ScrollCanvas, BarPool = BarPool, DrawBlocks = DrawBlocks, GOLD = GOLD }
 
 -- PANNEAU -----------------------------------------------------------------------------------------
@@ -1885,7 +2146,7 @@ local TABS = {
 	{ key = "membres", label = L["Membres"], build = BuildMembers, tip = L["Liste des membres, triable par colonne."] },
 	{ key = "frise", label = L["Frise"], build = BuildTimeline, tip = L["Événements de la guilde sur une frise chronologique."] },
 	{ key = "graphiques", label = L["Graphiques"], build = BuildCharts,
-		tip = L["Niveau moyen et nombre de membres au fil des jours, répartition des niveaux, des classes et des races."] },
+		tip = L["Niveau moyen et nombre de membres au fil des jours, niveau moyen par grade, répartition des niveaux, des classes et des races."] },
 }
 
 local function GuildName(key)

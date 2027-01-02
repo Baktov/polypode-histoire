@@ -209,9 +209,12 @@ Forever. Four pages:
   (All); below it, who and what, or the number and the names (hover for details). Invitations are only in
   the chronicle. Today and weekends are tinted; in Day, a golden line marks the current time. Click an icon:
   that day in the chronicle; click a date, below the rows:
-  zoom in on that day, week or month.
+  zoom in on that day, week or month. **Rank chips** above the rows, all checked at first: only the events
+  of members of the checked ranks are shown (today's rank; "Former members": those who left the guild),
+  also on an enlarged row; events of the whole guild and the calendar always stay.
 - **Charts**: average level (gold, left scale) and number of members (blue, right scale) over the days,
-  breakdown by level, class and race; rank chips, all checked at first, to choose who counts.
+  **average level by rank** (one line per rank; on hover, level and number of members of each that day),
+  breakdown by level, class and race; same rank chips as the timeline, to choose who counts.
 
 The guild shown is the one of the character you are playing. If your characters are in several guilds,
 click its name, at the top right, to choose another one.
